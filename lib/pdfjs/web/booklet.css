@@ -20,15 +20,36 @@
   display: none !important;
 }
 
-/* ---------- Slim, calm toolbar ---------- */
+/* ---------- Floating toolbar: overlays the page, hides while reading ---------- */
+
+#mainContainer { position: relative; }
 
 #toolbarContainer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
   height: 40px;
-  background: #f8f9fa !important;
-  border-bottom: 1px solid #dadce0 !important;
-  box-shadow: none !important;
+  background: rgba(247, 246, 244, 0.82) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(28, 27, 25, 0.08) !important;
+  border-radius: 0 0 12px 12px;
+  box-shadow: 0 4px 18px rgba(28, 27, 25, 0.10) !important;
+  transform: translateY(-101%);
+  transition: transform 0.22s ease;
+}
+body.booklet-bar #toolbarContainer,
+#toolbarContainer:focus-within {
+  transform: none;
 }
 #toolbarViewer { height: 40px; }
+
+/* breathing room above the first page while the bar is away */
+#viewerContainer {
+  padding-top: 14px !important;
+}
 
 .toolbarButton {
   border-radius: 8px !important;
@@ -69,7 +90,7 @@
 /* ---------- Surfaces: viewer, sidebar, find bar ---------- */
 
 #viewerContainer {
-  background: #e8eaed !important;
+  background: #e9e7e2 !important;
 }
 
 #sidebarContainer {
@@ -96,8 +117,9 @@
 
 @media (prefers-color-scheme: dark) {
   #toolbarContainer {
-    background: #202124 !important;
-    border-bottom-color: #3c4043 !important;
+    background: rgba(30, 32, 36, 0.85) !important;
+    border-bottom-color: rgba(0, 0, 0, 0.4) !important;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4) !important;
   }
   .toolbarButton:hover,
   .toolbarButton:focus-visible,
@@ -109,10 +131,10 @@
   #scaleSelect:hover, #scaleSelect:focus { border-color: #3c4043 !important; background: #292a2d !important; }
   #scaleSelect > option { color: #e8eaed; background: #292a2d; }
 
-  #viewerContainer { background: #16171a !important; }
+  #viewerContainer { background: #141518 !important; }
   #sidebarContainer {
-    background: #202124 !important;
-    border-right-color: #3c4043;
+    background: rgba(30, 32, 36, 0.92) !important;
+    border-right-color: #323539;
   }
   #findbar {
     background: #292a2d !important;

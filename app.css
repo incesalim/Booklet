@@ -1,31 +1,41 @@
-/* Booklet — minimal by design. Light/dark follows Windows automatically. */
+/* Booklet — quiet chrome, content first. Light/dark follows the OS.
+   Design language: warm paper neutrals, one blue accent, frosted floating
+   controls, soft radii, and a reading serif inside the books themselves. */
 
 :root {
-  --bg: #ffffff;
-  --fg: #1f1f1f;
-  --muted: #5f6368;
+  --bg: #f3f2ef;            /* app chrome */
+  --paper: #fbfaf8;         /* reading surface */
+  --fg: #1c1b19;
+  --muted: #7d7871;
   --accent: #1a73e8;
   --on-accent: #ffffff;
-  --border: #dadce0;
-  --surface: #f8f9fa;
-  --code-bg: #f6f8fa;
-  --code-inline-bg: rgba(175, 184, 193, 0.2);
-  --ghost-bg: rgba(0, 0, 0, 0.06);
-  --err: #d93025;
+  --border: #e2dfd9;
+  --surface: #f7f6f4;
+  --code-bg: #f1f0ec;
+  --code-inline-bg: rgba(125, 120, 113, 0.14);
+  --ghost-bg: rgba(0, 0, 0, 0.05);
+  --frost: rgba(247, 246, 244, 0.72);
+  --shadow-soft: 0 2px 10px rgba(28, 27, 25, 0.06);
+  --shadow-float: 0 10px 34px rgba(28, 27, 25, 0.14);
+  --err: #c5221f;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #202124;
-    --fg: #e8eaed;
-    --muted: #9aa0a6;
+    --bg: #17181b;
+    --paper: #1e2024;
+    --fg: #e6e4e0;
+    --muted: #9b978f;
     --accent: #8ab4f8;
-    --on-accent: #202124;
-    --border: #3c4043;
-    --surface: #292a2d;
-    --code-bg: #161b22;
-    --code-inline-bg: rgba(110, 118, 129, 0.4);
-    --ghost-bg: rgba(255, 255, 255, 0.12);
+    --on-accent: #17181b;
+    --border: #323539;
+    --surface: #212226;
+    --code-bg: #141518;
+    --code-inline-bg: rgba(155, 151, 143, 0.18);
+    --ghost-bg: rgba(255, 255, 255, 0.07);
+    --frost: rgba(33, 34, 38, 0.72);
+    --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --shadow-float: 0 14px 44px rgba(0, 0, 0, 0.5);
     --err: #f28b82;
   }
 }
@@ -43,9 +53,10 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- Start screen ---------- */
+/* ---------- Start screen: quiet, centered, one action ---------- */
 
 #start {
   height: 100vh;
@@ -53,7 +64,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: 26px;
   text-align: center;
 }
 
@@ -61,45 +72,49 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
   color: var(--accent);
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: 0.5px;
+  font-size: 28px;
+  font-weight: 300;
+  letter-spacing: 2px;
   color: var(--fg);
 }
 
 #open-btn {
   appearance: none;
   border: none;
-  border-radius: 8px;
-  padding: 10px 26px;
-  font: 500 14px/1 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  border-radius: 999px;
+  padding: 11px 30px;
+  font: 500 13.5px/1 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: 0.2px;
   color: var(--on-accent);
   background: var(--accent);
+  box-shadow: var(--shadow-soft);
   cursor: pointer;
+  transition: filter 0.15s, transform 0.15s;
 }
 
-#open-btn:hover { filter: brightness(1.08); }
-#open-btn:active { filter: brightness(0.95); }
+#open-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+#open-btn:active { filter: brightness(0.96); transform: none; }
 
 .hint {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.9;
+  font-size: 12px;
+  line-height: 2;
   color: var(--muted);
 }
 
 kbd {
-  font: 11px ui-monospace, Consolas, monospace;
+  font: 10.5px ui-monospace, Consolas, monospace;
   padding: 1px 5px;
   border: 1px solid var(--border);
-  border-bottom-width: 2px;
-  border-radius: 4px;
+  border-bottom-width: 1px;
+  border-radius: 5px;
+  background: var(--surface);
 }
 
 #err {
@@ -125,29 +140,36 @@ kbd {
 #md-view {
   height: 100vh;
   overflow-y: auto;
-  padding: 44px 24px 110px;
+  padding: 48px 24px 96px;
+  scrollbar-width: thin;
 }
 
-/* ---------- Markdown (GitHub-flavored look) ---------- */
+/* ---------- Markdown (comfortable reading column) ---------- */
 
-.md-body { max-width: 760px; margin: 0 auto; font-size: 16px; line-height: 1.6; }
+.md-body {
+  max-width: 700px;
+  margin: 0 auto;
+  font-size: 16.5px;
+  line-height: 1.7;
+}
 
 .md-body h1, .md-body h2, .md-body h3,
 .md-body h4, .md-body h5, .md-body h6 {
   font-weight: 600;
   line-height: 1.25;
-  margin: 24px 0 16px;
+  margin: 28px 0 16px;
+  letter-spacing: -0.01em;
 }
-.md-body h1 { font-size: 2em; border-bottom: 1px solid var(--border); padding-bottom: 0.3em; }
-.md-body h2 { font-size: 1.5em; border-bottom: 1px solid var(--border); padding-bottom: 0.3em; }
-.md-body h3 { font-size: 1.25em; }
+.md-body h1 { font-size: 1.9em; border-bottom: 1px solid var(--border); padding-bottom: 0.3em; }
+.md-body h2 { font-size: 1.45em; border-bottom: 1px solid var(--border); padding-bottom: 0.3em; }
+.md-body h3 { font-size: 1.2em; }
 .md-body h4 { font-size: 1em; }
 
 .md-body p, .md-body ul, .md-body ol,
-.md-body blockquote, .md-body table, .md-body pre { margin: 0 0 16px; }
+.md-body blockquote, .md-body table, .md-body pre { margin: 0 0 18px; }
 
-.md-body ul, .md-body ol { padding-left: 2em; }
-.md-body li + li { margin-top: 4px; }
+.md-body ul, .md-body ol { padding-left: 1.6em; }
+.md-body li + li { margin-top: 6px; }
 
 .md-body a { color: var(--accent); text-decoration: none; }
 .md-body a:hover { text-decoration: underline; }
@@ -162,15 +184,15 @@ kbd {
 
 .md-body pre {
   background: var(--code-bg);
-  border-radius: 6px;
+  border-radius: 10px;
   padding: 14px 16px;
   overflow: auto;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 .md-body pre code { background: none; padding: 0; font-size: 13px; }
 
 .md-body blockquote {
-  border-left: 0.25em solid var(--border);
+  border-left: 2px solid var(--border);
   color: var(--muted);
   padding: 0 1em;
 }
@@ -179,70 +201,70 @@ kbd {
 .md-body th, .md-body td { border: 1px solid var(--border); padding: 6px 13px; }
 .md-body th { background: var(--surface); font-weight: 600; }
 
-.md-body img { max-width: 100%; }
-.md-body hr { border: 0; border-top: 1px solid var(--border); height: 0; margin: 24px 0; }
+.md-body img { max-width: 100%; border-radius: 8px; }
+.md-body hr { border: 0; border-top: 1px solid var(--border); height: 0; margin: 28px 0; }
 
-/* ---------- Floating controls ---------- */
+/* ---------- Floating controls: frosted pills, one language ---------- */
 
-#open-again, .ctl {
+#controls-left, #page-nav {
+  position: fixed;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--frost);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-soft);
+}
+
+#controls-left { left: 16px; }
+#page-nav { right: 16px; }
+
+#controls-left button, .ctl {
   appearance: none;
   border: none;
-  cursor: pointer;
-  color: var(--fg);
-  background: var(--ghost-bg);
-  opacity: 0.45;
-  transition: opacity 0.15s;
-}
-
-#open-again:hover, .ctl:hover { opacity: 1; }
-
-#open-again {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 10;
-  height: 38px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 14px;
-  border-radius: 19px;
-  font: 500 13px/1 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
-}
-
-#page-nav {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 10;
-  display: flex;
-  gap: 8px;
-}
-
-.ctl {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  font-size: 22px;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-  padding-bottom: 3px; /* optical centering of ‹ › */
-}
-
-/* ---------- Explain: settings gear ---------- */
-
-#explain-settings-btn {
-  position: fixed;
-  left: 16px;
-  bottom: 62px;
-  z-index: 10;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   padding: 0;
+  cursor: pointer;
+  color: var(--fg);
+  background: transparent;
+  opacity: 0.6;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+#controls-left button:hover, .ctl:hover {
+  opacity: 1;
+  background: var(--ghost-bg);
+}
+
+.ctl {
+  font-size: 21px;
+  line-height: 1;
+  padding-bottom: 3px; /* optical centering of ‹ › */
+}
+
+/* ---------- Reading progress: a hairline at the world's edge ---------- */
+
+#progress {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  z-index: 12;
+  background: var(--accent);
+  opacity: 0.5;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform 0.35s ease;
 }
 
 /* ---------- Explain: bubble + card ---------- */
@@ -251,15 +273,18 @@ kbd {
   position: fixed;
   z-index: 40;
   appearance: none;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  padding: 7px 16px;
   font: 500 13px/1 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: 0.2px;
   color: var(--on-accent);
   background: var(--accent);
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-float);
+  transition: transform 0.15s;
 }
+#explain-bubble:hover { transform: translateY(-1px); }
 
 #explain-card {
   position: fixed;
@@ -269,16 +294,18 @@ kbd {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+  border-radius: 14px;
+  background: var(--frost);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 
 #explain-card-head {
   display: flex;
   align-items: center;
-  padding: 10px 40px 10px 14px;
+  padding: 11px 42px 11px 15px;
   border-bottom: 1px solid var(--border);
   font-size: 13px;
   font-weight: 600;
@@ -290,8 +317,8 @@ kbd {
 
 #explain-close {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 7px;
+  right: 7px;
   appearance: none;
   border: none;
   width: 26px;
@@ -306,10 +333,11 @@ kbd {
 #explain-close:hover { color: var(--fg); background: var(--ghost-bg); }
 
 #explain-card-body {
-  padding: 12px 14px;
+  padding: 13px 15px;
   overflow-y: auto;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.6;
+  scrollbar-width: thin;
 }
 
 #explain-card-body p { margin: 0 0 8px; }
@@ -325,8 +353,8 @@ kbd {
 #explain-card-body button {
   appearance: none;
   border: none;
-  border-radius: 6px;
-  padding: 3px 10px;
+  border-radius: 8px;
+  padding: 4px 12px;
   font: 500 13px/1.4 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   color: var(--on-accent);
   background: var(--accent);
@@ -338,17 +366,17 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 14px;
+  padding: 8px 15px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
 }
 
 #explain-copy {
   appearance: none;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 10px;
+  border-radius: 8px;
+  padding: 3px 11px;
   font: 500 12px/1.4 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   color: var(--fg);
   background: transparent;
@@ -359,7 +387,7 @@ kbd {
 .explain-spinner {
   width: 22px;
   height: 22px;
-  margin: 10px auto;
+  margin: 12px auto;
   border-radius: 50%;
   border: 2.5px solid var(--border);
   border-top-color: var(--accent);
@@ -377,32 +405,35 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(23, 24, 27, 0.32);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 #explain-settings-panel {
   width: min(440px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 20px 22px;
-  border-radius: 12px;
+  gap: 13px;
+  padding: 22px 24px;
+  border-radius: 16px;
   background: var(--bg);
   border: 1px solid var(--border);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-float);
 }
 
 #explain-settings-panel h2 {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
+  letter-spacing: 0.2px;
 }
 
 #explain-settings .row {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
@@ -411,11 +442,11 @@ kbd {
 #explain-settings select {
   appearance: none;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: 10px;
+  padding: 9px 11px;
   font: 13px/1.4 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   color: var(--fg);
-  background: var(--surface);
+  background: var(--paper);
 }
 #explain-settings input:focus, #explain-settings select:focus {
   outline: 2px solid var(--accent);
@@ -427,8 +458,8 @@ kbd {
 #explain-key-reveal {
   appearance: none;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0 10px;
+  border-radius: 10px;
+  padding: 0 11px;
   font: 500 12px/1 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   color: var(--muted);
   background: transparent;
@@ -437,8 +468,8 @@ kbd {
 
 .explain-note {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 11.5px;
+  line-height: 1.55;
   color: var(--muted);
 }
 
@@ -453,10 +484,11 @@ kbd {
 #explain-test, #explain-save {
   appearance: none;
   border: none;
-  border-radius: 8px;
-  padding: 8px 16px;
+  border-radius: 10px;
+  padding: 9px 18px;
   font: 500 13px/1 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   cursor: pointer;
+  transition: filter 0.15s;
 }
 #explain-test {
   color: var(--fg);
@@ -480,14 +512,16 @@ kbd {
   position: fixed;
   inset: 14px;
   z-index: 100;
-  border: 2px dashed var(--accent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  border: 1.5px dashed var(--accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 500;
+  letter-spacing: 0.3px;
   color: var(--accent);
 }
