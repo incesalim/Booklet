@@ -1,0 +1,7 @@
+# Local browser profile — contains your saved API keys and reading data. Never commit.
+profile/
+
+# Windows cruft
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/

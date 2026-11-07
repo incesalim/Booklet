@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Booklet</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a73e8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 19.5A2.5 2.5 0 0 1 6.5 17H20'/%3E%3Cpath d='M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="lib/github.min.css" media="(prefers-color-scheme: light)">
+  <link rel="stylesheet" href="lib/github-dark.min.css" media="(prefers-color-scheme: dark)">
+</head>
+<body>
+
+  <!-- Start screen -->
+  <section id="start">
+    <div class="brand">
+      <svg class="brand-icon" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+      </svg>
+      <h1>Booklet</h1>
+    </div>
+    <button id="open-btn" type="button">Open a book</button>
+    <p class="hint">Drop a PDF, EPUB, or Markdown file anywhere.<br>
+      <kbd>Esc</kbd> closes a book, <kbd>←</kbd> <kbd>→</kbd> turn pages.</p>
+    <p id="err" hidden></p>
+  </section>
+
+  <!-- Reader -->
+  <main id="reader" hidden>
+    <iframe id="pdf-view" hidden title="Book"></iframe>
+    <div id="epub-view" hidden></div>
+    <article id="md-view" hidden></article>
+  </main>
+
+  <!-- Floating controls (ghost style, stay out of the way) -->
+  <button id="open-again" type="button" title="Open another book" hidden>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+    </svg>
+    <span>Open</span>
+  </button>
+  <div id="page-nav" hidden>
+    <button id="prev" class="ctl" type="button" title="Previous page (←)" hidden>&#8249;</button>
+    <button id="next" class="ctl" type="button" title="Next page (→)" hidden>&#8250;</button>
+  </div>
+
+  <div id="drop-overlay" hidden><span>Drop to open</span></div>
+  <input type="file" id="file-input" accept=".pdf,.epub,.md,.markdown" hidden>
+
+  <!-- Explain: select a phrase, ask GLM what it means here -->
+  <button id="explain-settings-btn" type="button" title="Explain settings">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+  </button>
+  <button id="explain-bubble" type="button" hidden>Explain</button>
+  <aside id="explain-card" hidden role="dialog" aria-label="Explanation">
+    <button id="explain-close" type="button" title="Close (Esc)" aria-label="Close">&#215;</button>
+    <div id="explain-card-head"><span id="explain-card-phrase"></span></div>
+    <div id="explain-card-body"></div>
+    <div id="explain-card-foot">
+      <span id="explain-card-model"></span>
+      <button id="explain-copy" type="button" hidden>Copy</button>
+    </div>
+  </aside>
+  <div id="explain-settings" hidden>
+    <form id="explain-settings-panel" method="dialog">
+      <h2>Explain</h2>
+      <label class="row">
+        <span>Provider</span>
+        <select id="explain-provider">
+          <option value="zai">z.ai</option>
+          <option value="openrouter">OpenRouter (free models)</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>API key</span>
+        <span class="key-line">
+          <input type="password" id="explain-key" autocomplete="off" spellcheck="false" placeholder="paste your key">
+          <button type="button" id="explain-key-reveal">show</button>
+        </span>
+      </label>
+      <p class="explain-note">The key is stored only on this computer. OpenRouter's free models are rate-limited (about 50 explanations/day); z.ai flash models cost a fraction of a cent and aren't part of a GLM subscription.</p>
+      <label class="row">
+        <span>Model</span>
+        <input type="text" id="explain-model" spellcheck="false">
+      </label>
+      <label class="row">
+        <span>Language</span>
+        <select id="explain-lang">
+          <option value="auto">Match the book</option>
+          <option value="English">English</option>
+          <option value="Türkçe">Türkçe</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      <input type="text" id="explain-lang-custom" placeholder="e.g. Fran&ccedil;ais, Deutsch…" hidden>
+      <div class="explain-test-line">
+        <button type="button" id="explain-test">Test key</button>
+        <span id="explain-test-status"></span>
+      </div>
+      <div class="explain-actions">
+        <button type="button" id="explain-save">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="lib/jszip.min.js"></script>
+  <script src="lib/epub.min.js"></script>
+  <script src="lib/marked.min.js"></script>
+  <script src="lib/purify.min.js"></script>
+  <script src="lib/highlight.min.js"></script>
+  <script src="explain.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
