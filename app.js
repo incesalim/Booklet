@@ -146,13 +146,28 @@
     /* Reading progress from the viewer's own page events. */
     try {
       const app = pdfView.contentWindow.PDFViewerApplication;
-      const onPages = () => {
+      const onReady = () => {
         const total = app.pagesCount || 1;
         setProgress((app.page || 1) / total);
         app.eventBus.on("pagechanging", (e) => setProgress(e.pageNumber / total));
       };
-      app.initializedPromise ? app.initializedPromise.then(onPages) : onPages();
+      app.initializedPromise ? app.initializedPromise.then(onReady) : onReady();
     } catch (_) { /* older viewer — progress simply stays at 0 */ }
+
+    /* If the window was hidden or minimized while the viewer loaded, pdf.js
+       measured a zero-size container and rendered nothing — and it never
+       learns the window became visible unless we tell it. Kick it once
+       after init and again whenever the page or window reappears. */
+    const kickViewer = () => {
+      try {
+        const app = pdfView.contentWindow.PDFViewerApplication;
+        if (app && app.eventBus) app.eventBus.dispatch("resize", { source: pdfView.contentWindow });
+      } catch (_) { /* viewer not ready — the init kick will catch it */ }
+    };
+    window.addEventListener("resize", kickViewer);
+    doc.addEventListener("visibilitychange", () => { if (!doc.hidden) kickViewer(); });
+    setTimeout(kickViewer, 400);
+    setTimeout(kickViewer, 1500);
 
     const offerPdfSelection = () => {
       const sel = doc.getSelection();
