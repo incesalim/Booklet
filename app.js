@@ -29,6 +29,13 @@
     return m ? EXT_KIND[m[1].toLowerCase()] : null;
   }
 
+  /* The OS title bar has no room for "Author - Very Long Book Title,
+     Special Edition (2001).pdf" — keep it to a glanceable name. */
+  function shortTitle(name) {
+    const base = name.replace(/\.(pdf|epub|md|markdown)$/i, "");
+    return base.length > 42 ? base.slice(0, 39) + "…" : base;
+  }
+
   function showError(msg) {
     errBox.textContent = msg;
     errBox.hidden = false;
@@ -89,7 +96,7 @@
         openMd(await file.text());
       }
       Explain.setBook(file.name);
-      document.title = file.name;
+      document.title = shortTitle(file.name);
     } catch (e) {
       console.error(e);
       showError(`Couldn't open "${file.name}" — the file may be damaged.`);

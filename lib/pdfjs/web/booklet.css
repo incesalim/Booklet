@@ -1,0 +1,125 @@
+/* Booklet's take on the pdf.js viewer chrome: fewer controls, calmer surfaces,
+   dark mode that follows the OS — matching the reader's own design tokens.
+   Loaded from viewer.html after viewer.css; keep overrides soft where possible. */
+
+/* ---------- Declutter: reading needs none of these ---------- */
+
+#toolbarViewerRight #openFile,
+#toolbarViewerRight #print,
+#toolbarViewerRight #download,
+#editorModeButtons,
+#editorModeSeparator,
+#secondaryToolbarToggle,
+#presentationMode {
+  display: none !important;
+}
+
+/* with the right cluster gone, also retire the separators */
+.horizontalToolbarSeparator,
+.verticalToolbarSeparator {
+  display: none !important;
+}
+
+/* ---------- Slim, calm toolbar ---------- */
+
+#toolbarContainer {
+  height: 40px;
+  background: #f8f9fa !important;
+  border-bottom: 1px solid #dadce0 !important;
+  box-shadow: none !important;
+}
+#toolbarViewer { height: 40px; }
+
+.toolbarButton {
+  border-radius: 8px !important;
+}
+.toolbarButton:hover,
+.toolbarButton:focus-visible,
+.toolbarButton.toggled {
+  background-color: rgba(0, 0, 0, 0.06) !important;
+}
+
+#pageNumber {
+  border-radius: 8px !important;
+  background: transparent;
+  border: 1px solid transparent;
+  min-width: 44px;
+  text-align: center;
+  font-size: 12.5px;
+}
+#pageNumber:hover, #pageNumber:focus { border-color: #dadce0; background: #ffffff; }
+#numPages { font-size: 12.5px; color: #5f6368; margin: 0 6px 0 2px; }
+
+/* zoom: buttons + a quiet percentage instead of a stock dropdown box */
+#scaleSelect {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  width: 108px;
+  padding: 3px 6px !important;
+  font-size: 12.5px !important;
+  color: inherit;
+  cursor: pointer;
+}
+#scaleSelect:hover, #scaleSelect:focus { border-color: #dadce0 !important; background: #ffffff !important; }
+#scaleSelect > option { color: #1f1f1f; background: #ffffff; }
+
+/* ---------- Surfaces: viewer, sidebar, find bar ---------- */
+
+#viewerContainer {
+  background: #e8eaed !important;
+}
+
+#sidebarContainer {
+  background: #f8f9fa !important;
+  border-right: 1px solid #dadce0;
+}
+#sidebarContent, #outlineView, #attachmentsView, #thumbnailView { background: transparent !important; }
+
+#findbar {
+  background: #f8f9fa !important;
+  border: 1px solid #dadce0 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14) !important;
+  height: 36px !important;
+  padding-top: 3px !important;
+}
+#findInput { border-radius: 8px !important; }
+
+/* thumbnails & outline entries */
+.thumbnailSelectionRing { border-radius: 4px; }
+.treeItem > a, .treeItem > a:hover { border-radius: 6px; }
+
+/* ---------- Dark follows the OS, like the rest of Booklet ---------- */
+
+@media (prefers-color-scheme: dark) {
+  #toolbarContainer {
+    background: #202124 !important;
+    border-bottom-color: #3c4043 !important;
+  }
+  .toolbarButton:hover,
+  .toolbarButton:focus-visible,
+  .toolbarButton.toggled {
+    background-color: rgba(255, 255, 255, 0.12) !important;
+  }
+  #pageNumber:hover, #pageNumber:focus { border-color: #3c4043; background: #292a2d; }
+  #numPages { color: #9aa0a6; }
+  #scaleSelect:hover, #scaleSelect:focus { border-color: #3c4043 !important; background: #292a2d !important; }
+  #scaleSelect > option { color: #e8eaed; background: #292a2d; }
+
+  #viewerContainer { background: #16171a !important; }
+  #sidebarContainer {
+    background: #202124 !important;
+    border-right-color: #3c4043;
+  }
+  #findbar {
+    background: #292a2d !important;
+    border-color: #3c4043 !important;
+    color: #e8eaed;
+  }
+  .secondaryToolbar, .doorHanger {
+    background: #292a2d !important;
+  }
+}
