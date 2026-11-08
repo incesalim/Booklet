@@ -15,7 +15,6 @@
   const fileInput = document.getElementById("file-input");
   const errBox = document.getElementById("err");
   const dropOverlay = document.getElementById("drop-overlay");
-  const progress = document.getElementById("progress");
 
   const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -30,21 +29,9 @@
     return m ? EXT_KIND[m[1].toLowerCase()] : null;
   }
 
-  /* The OS title bar has no room for "Author - Very Long Book Title,
-     Special Edition (2001).pdf" — keep it to a glanceable name. */
-  function shortTitle(name) {
-    const base = name.replace(/\.(pdf|epub|md|markdown)$/i, "");
-    return base.length > 42 ? base.slice(0, 39) + "…" : base;
-  }
-
   function showError(msg) {
     errBox.textContent = msg;
     errBox.hidden = false;
-  }
-
-  /* Reading progress: a quiet hairline at the bottom edge, 0..1. */
-  function setProgress(frac) {
-    progress.style.transform = "scaleX(" + Math.max(0, Math.min(1, frac)) + ")";
   }
 
   function closeBook() {
@@ -69,8 +56,6 @@
     mdView.innerHTML = "";
     prevBtn.hidden = true;
     nextBtn.hidden = true;
-    progress.hidden = true;
-    setProgress(0);
     document.title = "Booklet";
   }
 
@@ -104,9 +89,7 @@
         openMd(await file.text());
       }
       Explain.setBook(file.name);
-      document.title = shortTitle(file.name);
-      progress.hidden = false;
-      setProgress(0);
+      document.title = file.name;
     } catch (e) {
       console.error(e);
       showError(`Couldn't open "${file.name}" — the file may be damaged.`);
@@ -122,7 +105,7 @@
     pdfUrl = URL.createObjectURL(blob);
     pdfView.hidden = false;
     pdfView.addEventListener("load", wirePdfViewer, { once: true });
-    pdfView.src = "lib/pdfjs/web/viewer.html?file=" + encodeURIComponent(pdfUrl) + "#zoom=page-width";
+    pdfView.src = "lib/pdfjs/web/viewer.html?file=" + encodeURIComponent(pdfUrl);
   }
 
   function wirePdfViewer() {
@@ -131,47 +114,6 @@
       doc = pdfView.contentDocument;
     } catch (_) { doc = null; /* cross-origin: no explain in PDFs, reading still fine */ }
     if (!doc) return;
-
-    /* The toolbar hides itself while you read and returns when you approach
-       the top edge, focus a control, or open the find bar. */
-    const bar = doc.getElementById("toolbarContainer");
-    const setBar = (on) => doc.body.classList.toggle("booklet-bar", on);
-    doc.addEventListener("pointermove", (e) => {
-      if (e.clientY < 64) setBar(true);
-      else if (!bar.contains(doc.activeElement)) setBar(false);
-    });
-    setBar(true); /* a courtesy flash, then it settles away */
-    setTimeout(() => { if (!bar.contains(doc.activeElement)) setBar(false); }, 2200);
-
-    /* Reading progress from the viewer's own page events. */
-    try {
-      const app = pdfView.contentWindow.PDFViewerApplication;
-      const onReady = () => {
-        const total = app.pagesCount || 1;
-        setProgress((app.page || 1) / total);
-        app.eventBus.on("pagechanging", (e) => setProgress(e.pageNumber / total));
-      };
-      app.initializedPromise ? app.initializedPromise.then(onReady) : onReady();
-    } catch (_) { /* older viewer — progress simply stays at 0 */ }
-
-    /* If the window was hidden or minimized while the viewer loaded, pdf.js
-       measured a zero-size container and rendered nothing. Events don't
-       reliably tell us when that changes, so don't trust events: keep
-       nudging the viewer until a page canvas actually exists, then stop. */
-    let renderTries = 0;
-    const ensureRendered = () => {
-      let painted = false;
-      try {
-        painted = !!doc.querySelector(".page canvas");
-        if (!painted && renderTries < 90) {
-          const app = pdfView.contentWindow.PDFViewerApplication;
-          if (app && app.eventBus) app.eventBus.dispatch("resize", { source: pdfView.contentWindow });
-          pdfView.contentWindow.dispatchEvent(new Event("resize"));
-        }
-      } catch (_) { /* viewer not ready yet */ }
-      if (!painted && renderTries++ < 90) setTimeout(ensureRendered, 1000);
-    };
-    setTimeout(ensureRendered, 500);
 
     const offerPdfSelection = () => {
       const sel = doc.getSelection();
@@ -261,26 +203,11 @@
       allowScriptedContent: false,
     });
 
-    /* Reading typography: warm paper, a book serif, roomy leading.
-       (Injected into the book's iframe — use literal colors, not app vars.) */
-    const READING_FONT = 'Georgia, "Iowan Old Style", "Times New Roman", serif';
     rendition.themes.register("light", {
-      body: {
-        color: "#1c1b19",
-        background: "#fbfaf8",
-        "font-family": READING_FONT,
-        "line-height": "1.65",
-      },
-      p: { "line-height": "1.65", "margin-top": "0.9em", "margin-bottom": "0.9em" },
+      body: { color: "#1f1f1f", background: "#ffffff" },
     });
     rendition.themes.register("dark", {
-      body: {
-        color: "#d9d6d1",
-        background: "#1e2024",
-        "font-family": READING_FONT,
-        "line-height": "1.65",
-      },
-      p: { "line-height": "1.65", "margin-top": "0.9em", "margin-bottom": "0.9em" },
+      body: { color: "#e8eaed", background: "#202124" },
     });
     rendition.themes.select(darkQuery.matches ? "dark" : "light");
 
@@ -302,15 +229,7 @@
         rect: shiftRect(r, host),
       });
     });
-    rendition.on("relocated", (location) => {
-      Explain.hide();
-      /* Chapter-based progress: instant, and fine for book-length reading. */
-      const items = book && book.spine && book.spine.items;
-      const idx = location && location.start && location.start.index;
-      if (items && items.length && typeof idx === "number") {
-        setProgress((idx + 0.5) / items.length);
-      }
-    });
+    rendition.on("relocated", () => Explain.hide());
 
     await rendition.display();
   }
@@ -340,10 +259,6 @@
   }
 
   mdView.addEventListener("mouseup", offerMdSelection);
-  mdView.addEventListener("scroll", () => {
-    const max = mdView.scrollHeight - mdView.clientHeight;
-    if (max > 0) setProgress(mdView.scrollTop / max);
-  });
   mdView.addEventListener("keyup", (e) => {
     if (e.shiftKey && e.key.startsWith("Arrow")) offerMdSelection();
   });
