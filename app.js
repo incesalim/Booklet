@@ -122,7 +122,7 @@
     pdfUrl = URL.createObjectURL(blob);
     pdfView.hidden = false;
     pdfView.addEventListener("load", wirePdfViewer, { once: true });
-    pdfView.src = "lib/pdfjs/web/viewer.html?file=" + encodeURIComponent(pdfUrl);
+    pdfView.src = "lib/pdfjs/web/viewer.html?file=" + encodeURIComponent(pdfUrl) + "#zoom=page-width";
   }
 
   function wirePdfViewer() {
