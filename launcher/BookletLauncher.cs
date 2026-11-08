@@ -54,6 +54,8 @@ static class BookletLauncher
                         " --disable-gpu" + /* reader windows: some GPUs present accelerated
                                              canvases as blank on screen; CPU rendering is
                                              fine for documents and always visible */
+                        " --start-maximized" + /* never open hidden/minimized — windows that
+                                                  start hidden are the ones that show blank */
                         " --no-first-run --no-default-browser-check",
                     UseShellExecute = false,
                 });
