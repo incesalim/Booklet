@@ -51,6 +51,9 @@ static class BookletLauncher
                         "--app=\"" + url + "\"" +
                         " --user-data-dir=\"" + Path.Combine(baseDir, "profile") + "\"" +
                         " --allow-file-access-from-files" +
+                        " --disable-gpu" + /* reader windows: some GPUs present accelerated
+                                             canvases as blank on screen; CPU rendering is
+                                             fine for documents and always visible */
                         " --no-first-run --no-default-browser-check",
                     UseShellExecute = false,
                 });
