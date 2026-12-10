@@ -1,4 +1,5 @@
-# Builds Booklet for Windows (installer + portable .exe), macOS and Linux.
+# Builds Booklet for Windows (installer + portable .exe) and Linux (AppImage).
+# macOS builds: run `npm run dist` on a Mac.
 # Every push gets downloadable artifacts on the run's page; pushing a tag
 # like v2.0.0 also attaches them to a GitHub Release.
 name: Build
@@ -32,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -51,7 +52,6 @@ jobs:
           name: Booklet-${{ runner.os }}
           path: |
             release/*.exe
-            release/*.dmg
             release/*.AppImage
           if-no-files-found: error
       - name: Attach to release
@@ -60,5 +60,4 @@ jobs:
         with:
           files: |
             release/*.exe
-            release/*.dmg
             release/*.AppImage

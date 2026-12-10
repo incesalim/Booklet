@@ -16,7 +16,8 @@ settings.
 - `Booklet-x.y.z-portable.exe` — one file, nothing installed. Run it from anywhere.
 
 Every push also builds these on GitHub Actions: open the *Actions* tab → the latest *Build*
-run → *Artifacts*. macOS (`.dmg`) and Linux (`.AppImage`) builds are made the same way.
+run → *Artifacts*. A Linux `.AppImage` is built the same way; for macOS, run `npm run dist`
+on a Mac.
 
 Unsigned builds make Windows SmartScreen say "Windows protected your PC" the first time —
 click *More info → Run anyway*.
