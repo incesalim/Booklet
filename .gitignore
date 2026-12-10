@@ -1,7 +1,10 @@
-# Local browser profile — contains your saved API keys and reading data. Never commit.
-profile/
+node_modules/
+dist/
+release/
+test-results/
 
-# Windows cruft
+# Windows / macOS cruft
 Thumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+.DS_Store

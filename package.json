@@ -1,0 +1,90 @@
+{
+  "name": "booklet",
+  "productName": "Booklet",
+  "version": "2.0.0",
+  "description": "A quiet desktop reader for PDF, EPUB and Markdown books, with select-to-explain.",
+  "license": "MIT",
+  "author": "incesalim",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node scripts/smoke-test.mjs",
+    "dist": "npm run build && electron-builder",
+    "dist:win": "npm run build && electron-builder --win"
+  },
+  "build": {
+    "appId": "app.booklet.reader",
+    "productName": "Booklet",
+    "files": [
+      "electron/**",
+      "dist/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF document",
+        "role": "Viewer",
+        "icon": "build/pdf.ico"
+      },
+      {
+        "ext": "epub",
+        "name": "EPUB book",
+        "role": "Viewer",
+        "icon": "build/epub.ico"
+      },
+      {
+        "ext": [
+          "md",
+          "markdown"
+        ],
+        "name": "Markdown document",
+        "role": "Viewer",
+        "icon": "build/md.ico"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "Booklet-${version}-portable.exe"
+    },
+    "mac": {
+      "category": "public.app-category.books",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png"
+    }
+  },
+  "devDependencies": {
+    "dompurify": "^3.5.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "epubjs": "^0.3.93",
+    "esbuild": "^0.28.2",
+    "highlight.js": "^11.12.0",
+    "marked": "^18.4.1",
+    "pdfjs-dist": "^6.5.438"
+  }
+}

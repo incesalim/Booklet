@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- The page makes no network requests at all: explanations are fetched by
+       the main process. Inline styles are allowed because pdf.js and epub.js
+       position their layers with them. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: about:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Booklet</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+  <!-- Library: the start screen -->
+  <section id="library" class="screen">
+    <div class="library-inner">
+      <header class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M6 6.5C6 5.1 7.1 4 8.5 4H25v20H8.5A2.5 2.5 0 0 0 6 26.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M6 26.5A2.5 2.5 0 0 0 8.5 29H25v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M11 10h9M11 14h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <h1>Booklet</h1>
+      </header>
+
+      <button id="open-btn" class="primary" type="button">Open a book…</button>
+      <p class="hint">or drop a PDF, EPUB or Markdown file anywhere</p>
+      <p id="error" class="error" role="alert" hidden></p>
+
+      <section id="recent" hidden>
+        <h2>Continue reading</h2>
+        <ul id="recent-list"></ul>
+      </section>
+    </div>
+    <button id="library-settings" class="icon-btn corner" type="button" title="Settings (Ctrl+,)" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+    </button>
+  </section>
+
+  <!-- Reader -->
+  <section id="reader" class="screen" hidden>
+    <header id="toolbar">
+      <div class="tb-group">
+        <button id="back-btn" class="icon-btn" type="button" title="Library (Esc)" aria-label="Back to library">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button id="toc-btn" class="icon-btn" type="button" title="Contents (Ctrl+T)" aria-label="Contents">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        </button>
+      </div>
+      <div id="book-title" class="tb-title"></div>
+      <div class="tb-group">
+        <span id="status" class="tb-status"></span>
+        <button id="zoom-out" class="icon-btn" type="button" title="Smaller (Ctrl+−)" aria-label="Smaller">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+        </button>
+        <button id="zoom-in" class="icon-btn" type="button" title="Larger (Ctrl+=)" aria-label="Larger">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button id="find-btn" class="icon-btn" type="button" title="Find (Ctrl+F)" aria-label="Find">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+        </button>
+        <button id="settings-btn" class="icon-btn" type="button" title="Settings (Ctrl+,)" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="findbar" hidden>
+      <input id="find-input" type="search" placeholder="Find in book" spellcheck="false" autocomplete="off">
+      <span id="find-count"></span>
+      <button id="find-prev" class="icon-btn" type="button" title="Previous (Shift+Enter)" aria-label="Previous match">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>
+      </button>
+      <button id="find-next" class="icon-btn" type="button" title="Next (Enter)" aria-label="Next match">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button id="find-close" class="icon-btn" type="button" title="Close (Esc)" aria-label="Close find">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div id="stage">
+      <nav id="toc" hidden aria-label="Contents">
+        <div class="toc-head">Contents</div>
+        <ol id="toc-list"></ol>
+      </nav>
+      <div id="view"></div>
+      <button id="prev-page" class="page-turn left" type="button" aria-label="Previous page" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <button id="next-page" class="page-turn right" type="button" aria-label="Next page" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- Explain -->
+  <button id="explain-bubble" type="button" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>
+    Explain
+  </button>
+  <aside id="explain-card" role="dialog" aria-label="Explanation" hidden>
+    <header>
+      <span id="explain-phrase"></span>
+      <button id="explain-close" class="icon-btn small" type="button" title="Close (Esc)" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="explain-body"></div>
+    <footer>
+      <span id="explain-model"></span>
+      <button id="explain-copy" class="text-btn" type="button" hidden>Copy</button>
+    </footer>
+  </aside>
+
+  <!-- Settings -->
+  <dialog id="settings">
+    <form id="settings-form" method="dialog">
+      <h2>Settings</h2>
+
+      <fieldset>
+        <legend>Reading</legend>
+        <label class="row">
+          <span>Theme</span>
+          <select id="set-theme">
+            <option value="system">Follow system</option>
+            <option value="light">Light</option>
+            <option value="sepia">Sepia</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Explain</legend>
+        <label class="row">
+          <span>Provider</span>
+          <select id="set-provider"></select>
+        </label>
+        <label class="row">
+          <span>API key</span>
+          <span class="key-line">
+            <input id="set-key" type="password" autocomplete="off" spellcheck="false">
+            <button id="set-key-clear" class="text-btn" type="button" hidden>Remove</button>
+          </span>
+        </label>
+        <p id="key-note" class="note"></p>
+        <label class="row">
+          <span>Model</span>
+          <input id="set-model" type="text" spellcheck="false">
+        </label>
+        <label class="row">
+          <span>Answer in</span>
+          <input id="set-lang" type="text" list="lang-options" spellcheck="false" placeholder="Same language as the book">
+          <datalist id="lang-options">
+            <option value="English"></option>
+            <option value="Türkçe"></option>
+            <option value="Deutsch"></option>
+            <option value="Français"></option>
+            <option value="Español"></option>
+          </datalist>
+        </label>
+        <div class="test-line">
+          <button id="set-test" class="text-btn" type="button">Test key</button>
+          <span id="set-test-status" role="status"></span>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button id="set-cancel" class="text-btn" type="button">Cancel</button>
+        <button id="set-save" class="primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="drop-overlay" hidden><span>Drop to open</span></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
