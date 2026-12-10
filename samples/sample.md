@@ -3,11 +3,10 @@
 A short sample document to show how **Booklet** renders Markdown — with all the
 usual things a readme contains.
 
-## Why it looks familiar
+## How it looks
 
-The styling follows the pages you see on GitHub: calm typography, `#1a73e8`-ish
-links, and rounded code boxes. Dark mode follows your Windows setting
-automatically, just like the browser does.
+Calm serif text, quiet headings and rounded code boxes. Pick Light, Sepia or
+Dark in Settings — or let Booklet follow your system's light/dark setting.
 
 ## The basics
 
@@ -50,11 +49,11 @@ And a small JSON config:
 
 ## Tables
 
-| Format | Rendered by        | Feels like      |
-| ------ | ------------------ | --------------- |
-| PDF    | Chrome's viewer    | Exactly Chrome  |
-| EPUB   | epub.js            | A real book     |
-| MD     | marked + highlight | A GitHub readme |
+| Format | Rendered by        | Feels like       |
+| ------ | ------------------ | ---------------- |
+| PDF    | pdf.js             | A printed page   |
+| EPUB   | epub.js            | A real book      |
+| MD     | marked + highlight | A typeset readme |
 
 ---
 
