@@ -188,6 +188,57 @@ console.log("\nrestart");
   }
 }
 
+/* A book whose cover is narrower than its pages: fit-to-width must fit the
+   pages. It used to fit the cover, and every page after it spilled about
+   three times past the window. */
+console.log("\nnarrow cover");
+{
+  const file = path.join(userData, "narrow-cover.pdf");
+  await writeFile(file, blankPdf([[200, 300], [600, 800], [600, 800]]));
+  const { app, page, errors } = await launch(file);
+  try {
+    /* Pages start at the first page's size until pdf.js has read the rest. */
+    await page.waitForFunction(() => {
+      const p = document.querySelectorAll(".pdf-scroller .page");
+      return p.length === 3 && p[0].getBoundingClientRect().width !== p[1].getBoundingClientRect().width;
+    }, null, { timeout: 20000 });
+    await page.waitForTimeout(300);
+    const m = await page.evaluate(() => {
+      const sc = document.querySelector(".pdf-scroller");
+      const inside = document.querySelectorAll(".pdf-scroller .page")[1];
+      return { client: sc.clientWidth, scroll: sc.scrollWidth, inside: Math.round(inside.getBoundingClientRect().width) };
+    });
+    check(m.scroll <= m.client + 1, `no sideways scrolling (${m.scroll}px of content in ${m.client}px)`);
+    check(m.inside >= m.client * 0.9 && m.inside <= m.client + 1, `inside pages fit the width (${m.inside}px in ${m.client}px)`);
+    check(errors.length === 0, "no page errors" + (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));
+  } catch (e) {
+    check(false, `crashed: ${e.message}`);
+    await page.screenshot({ path: path.join(shots, "narrow-cover-failure.png") }).catch(() => {});
+  } finally {
+    await app.close();
+  }
+}
+
+/* A minimal PDF of blank pages, sizes in points. */
+function blankPdf(sizes) {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${sizes.map((_, i) => `${i + 3} 0 R`).join(" ")}] /Count ${sizes.length} >>`,
+    ...sizes.map(([w, h]) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] >>`),
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets = objects.map((body, i) => {
+    const at = out.length;
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  out += offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("");
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return out;
+}
+
 server.close();
 await rm(userData, { recursive: true, force: true });
 console.log(failures.length ? `\n${failures.length} check(s) failed` : "\nAll checks passed");

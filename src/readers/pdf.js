@@ -9,6 +9,7 @@ import "pdfjs-dist/web/pdf_viewer.css";
 pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.mjs";
 
 const ZOOM_STEPS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+const CSS_PX_PER_PT = 96 / 72; /* pdf.js draws a page 1pt = 1/72in at 96 CSS px per inch */
 
 export async function openPdf(view, book, ctx) {
   const scroller = document.createElement("div");
@@ -52,9 +53,27 @@ export async function openPdf(view, book, ctx) {
   const saved = book.position && typeof book.position === "object" ? book.position : null;
   let destroyed = false;
 
+  /* "Fit width" is Booklet's own, not pdf.js's "page-width". pdf.js fits
+     whichever page is current, so a book whose cover is narrower than its
+     pages opened at the cover's zoom, and every page after it spilled far
+     past the window. Fit the width most of the book's pages share instead. */
+  const usualWidth = usualPageWidth(pdf).catch(() => 0);
+  let fitWidth = false;
+  let fitTo = 0;
+  const fit = () => {
+    if (!fitTo) viewer.currentScaleValue = "page-width"; /* couldn't measure: pdf.js's own fit */
+    else if (scroller.clientWidth) viewer.currentScale = scroller.clientWidth / fitTo;
+  };
+  const setScale = (value) => {
+    fitWidth = value === "page-width";
+    if (fitWidth) fit();
+    else viewer.currentScaleValue = value;
+  };
+
   const pagesReady = new Promise((resolve) => {
-    eventBus.on("pagesinit", () => {
-      viewer.currentScaleValue = saved?.scale || "page-width";
+    eventBus.on("pagesinit", async () => {
+      fitTo = await usualWidth;
+      setScale(saved?.scale || "page-width");
       if (saved?.page > 1 && saved.page <= pdf.numPages) viewer.currentPageNumber = saved.page;
       resolve();
     }, { once: true });
@@ -77,8 +96,9 @@ export async function openPdf(view, book, ctx) {
 
   /* Keep "fit to width" fitting when the window resizes. */
   const ro = new ResizeObserver(() => {
+    if (fitWidth) return fit();
     const v = viewer.currentScaleValue;
-    if (v === "page-width" || v === "page-fit" || v === "auto") viewer.currentScaleValue = v;
+    if (v === "page-fit" || v === "auto") viewer.currentScaleValue = v;
   });
   ro.observe(scroller);
 
@@ -112,10 +132,10 @@ export async function openPdf(view, book, ctx) {
     /* Space/arrows scroll the page natively — the reader handles PageUp/Down. */
     pagedKeys: false,
     zoom(dir) {
-      if (dir === 0) { viewer.currentScaleValue = "page-width"; return; }
+      if (dir === 0) return setScale("page-width");
       const cur = viewer.currentScale;
       const next = dir > 0 ? ZOOM_STEPS.find((z) => z > cur + 0.01) : [...ZOOM_STEPS].reverse().find((z) => z < cur - 0.01);
-      if (next) viewer.currentScale = next;
+      if (next) setScale(next);
     },
     find(query, { previous = false } = {}) {
       const again = query === lastQuery;
@@ -149,8 +169,9 @@ export async function openPdf(view, book, ctx) {
     },
     position() {
       const v = viewer.currentScaleValue;
+      const scale = fitWidth ? "page-width" : typeof v === "string" && isNaN(+v) ? v : viewer.currentScale;
       return {
-        position: { page: viewer.currentPageNumber, scale: typeof v === "string" && isNaN(+v) ? v : viewer.currentScale },
+        position: { page: viewer.currentPageNumber, scale },
         progress: pdf.numPages > 1 ? (viewer.currentPageNumber - 1) / (pdf.numPages - 1) : 1,
       };
     },
@@ -164,6 +185,26 @@ export async function openPdf(view, book, ctx) {
       scroller.remove();
     },
   };
+}
+
+/* The width most of the book's pages share, in CSS px at 100%. Sampled rather
+   than read page by page: the first few pages plus some spread through the
+   rest are enough to outvote a cover, a foldout or a narrow plate. When no
+   width wins outright, take the middle of the tied ones. */
+async function usualPageWidth(pdf) {
+  const n = pdf.numPages;
+  const picks = new Set();
+  for (let i = 1; i <= Math.min(n, 8); i++) picks.add(i);
+  for (let k = 1; k < 12; k++) picks.add(Math.ceil((n * k) / 12));
+  const widths = await Promise.all([...picks].map(async (i) => {
+    const page = await pdf.getPage(i);
+    return Math.round(page.getViewport({ scale: CSS_PX_PER_PT }).width);
+  }));
+  const counts = new Map();
+  for (const w of widths) counts.set(w, (counts.get(w) || 0) + 1);
+  const top = Math.max(...counts.values());
+  const tied = [...counts].filter(([, c]) => c === top).map(([w]) => w).sort((a, b) => a - b);
+  return tied[Math.floor(tied.length / 2)];
 }
 
 /* The text layer has no paragraphs — just positioned line chunks. Take the
