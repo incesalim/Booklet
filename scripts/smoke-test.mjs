@@ -82,6 +82,15 @@ async function selectIn(frame, selector, eventTarget) {
   }, { selector, eventTarget });
 }
 
+/* Open the go-to box (clicking the page counter, or Ctrl+G), type, press Enter. */
+async function goTo(page, text, { click = false } = {}) {
+  if (click) await page.click("#status");
+  else await page.keyboard.press("Control+G");
+  await page.waitForSelector("#goto:not([hidden])", { timeout: 3000 });
+  await page.fill("#goto-input", text);
+  await page.press("#goto-input", "Enter");
+}
+
 const books = [
   { file: "sample.pdf", ready: ".pdf-scroller .page canvas", select: ".textLayer span", target: ".pdf-scroller" },
   { file: "sample.md", ready: ".md-body p", select: ".md-body p", target: ".md-scroller" },
@@ -191,6 +200,11 @@ for (const b of books) {
       await page.click("#reading-panel [data-pref=font] [data-value=original]");
       await page.click("#reading-panel [data-pref=width] [data-value=normal]");
       await page.keyboard.press("Escape");
+      /* A book without pages goes to a percentage. */
+      await goTo(page, "100", { click: true });
+      check(await page.textContent("#goto-suffix") === "%", "Markdown goes to a percentage");
+      await page.waitForTimeout(300);
+      check((await page.textContent("#status")).trim() === "100%", `going to 100% reaches the end (${(await page.textContent("#status")).trim()})`);
     }
 
     if (b.file === "sample.epub") {
@@ -216,6 +230,14 @@ for (const b of books) {
       check(before === "left" && after === "justify", `Justify text switches paragraphs (${before} → ${after})`);
       await page.click("#reading-panel .switch-row");
       await page.keyboard.press("Escape");
+      /* No printed page numbers in this book: go to a percentage. */
+      await page.waitForFunction(() => /%$/.test(document.querySelector("#status").textContent), null, { timeout: 10000 });
+      const from = parseInt(await page.textContent("#status"), 10);
+      await goTo(page, "100");
+      check(await page.textContent("#goto-suffix") === "%", "an EPUB without page numbers goes to a percentage");
+      await page.waitForFunction((f) => parseInt(document.querySelector("#status").textContent, 10) > f, from, { timeout: 5000 }).catch(() => {});
+      const to = parseInt(await page.textContent("#status"), 10);
+      check(to > from, `going to 100% moves forward (${from}% → ${to}%)`);
     }
 
     /* Back to the library: the book is the one to continue. */
@@ -321,10 +343,98 @@ console.log("\nnarrow cover");
   }
 }
 
-/* A minimal PDF of blank pages, sizes in points. */
-function blankPdf(sizes) {
+/* Go to a page: by printed page label or page number in a PDF, by the
+   publisher's page numbers in an EPUB that has them. */
+console.log("\ngo to page");
+{
+  /* Six pages printed i, ii, 1, 2, 3, 4. */
+  const file = path.join(userData, "labelled.pdf");
+  await writeFile(file, blankPdf(Array(6).fill([600, 800]), "/PageLabels << /Nums [0 << /S /r >> 2 << /S /D >>] >>"));
+  const { app, page, errors } = await launch(file);
+  const status = async () => (await page.textContent("#status")).trim();
+  const settle = (want) => page.waitForFunction((w) => document.querySelector("#status").textContent.trim() === w, want, { timeout: 5000 }).catch(() => {});
+  try {
+    await page.waitForSelector(".pdf-scroller .page canvas", { timeout: 20000 });
+    await settle("i (1 / 6)");
+    check(await status() === "i (1 / 6)", `the counter shows the printed page ("${await status()}")`);
+    await page.click("#status");
+    await page.waitForSelector("#goto:not([hidden])", { timeout: 3000 }).catch(() => {});
+    check(await page.inputValue("#goto-input") === "i" && await page.textContent("#goto-suffix") === "(1 / 6)", "clicking the counter opens the page box");
+    await page.fill("#goto-input", "3");
+    await page.press("#goto-input", "Enter");
+    await settle("3 (5 / 6)");
+    check(await status() === "3 (5 / 6)", `typing a printed page goes there ("${await status()}")`);
+    check(!(await page.isVisible("#goto")), "the box closes after going");
+    await goTo(page, "ii");
+    await settle("ii (2 / 6)");
+    check(await status() === "ii (2 / 6)", `Ctrl+G takes roman numerals too ("${await status()}")`);
+    await goTo(page, "6");
+    await settle("4 (6 / 6)");
+    check(await status() === "4 (6 / 6)", `a number that isn't a printed page is the page count ("${await status()}")`);
+    await goTo(page, "seven");
+    check(await page.isVisible("#goto-input.invalid"), "a page that doesn't exist is refused");
+    await page.keyboard.press("Escape");
+    check(!(await page.isVisible("#goto")) && await page.isVisible("#reader"), "Esc closes the box and keeps the book open");
+    check(errors.length === 0, "no page errors" + (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));
+  } catch (e) {
+    check(false, `crashed: ${e.message}`);
+    await page.screenshot({ path: path.join(shots, "goto-pdf-failure.png") }).catch(() => {});
+  } finally {
+    await app.close();
+  }
+}
+{
+  const file = path.join(userData, "paged.epub");
+  await writeFile(file, await pagedEpub(6));
+  const { app, page, errors } = await launch(file);
+  /* "4–5 / 6" when a screen holds the end of one page and the start of the next. */
+  const shows = (n) => page.waitForFunction((n) => {
+    const m = /^(\d+)(?:–(\d+))? \/ 6$/.exec(document.querySelector("#status").textContent.trim());
+    return m && +m[1] <= n && n <= +(m[2] || m[1]);
+  }, n, { timeout: 8000 }).then(() => true, () => false);
+  try {
+    await page.waitForSelector(".epub-host iframe", { timeout: 20000 });
+    check(await shows(1), `an EPUB with page numbers shows them ("${(await page.textContent("#status")).trim()}")`);
+    await goTo(page, "5");
+    check(await shows(5), `going to page 5 shows it ("${(await page.textContent("#status")).trim()}")`);
+    await goTo(page, "2");
+    check(await shows(2), `and back to page 2 ("${(await page.textContent("#status")).trim()}")`);
+    check(errors.length === 0, "no page errors" + (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));
+  } catch (e) {
+    check(false, `crashed: ${e.message}`);
+    await page.screenshot({ path: path.join(shots, "goto-epub-failure.png") }).catch(() => {});
+  } finally {
+    await app.close();
+  }
+}
+
+/* An EPUB 2 book whose NCX lists printed pages 1…n, two chapters. */
+async function pagedEpub(n) {
+  const JSZip = require("jszip");
+  const zip = new JSZip();
+  const words = "the river keeps its patient course past the old mill and the reeds bend where the water turns".split(" ");
+  const para = (seed) => Array.from({ length: 160 }, (_, i) => words[(i * 7 + seed) % words.length]).join(" ") + ".";
+  const half = Math.ceil(n / 2);
+  const chapter = (pages) => `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>c</title></head><body>
+${pages.map((p) => `<p><span id="p${p}" epub:type="pagebreak" title="${p}"></span>${para(p)}</p><p>${para(p + 3)}</p>`).join("\n")}
+</body></html>`;
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
+  zip.file("META-INF/container.xml", `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`);
+  zip.file("OEBPS/content.opf", `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Paged</dc:title><dc:identifier id="id">paged-test</dc:identifier><dc:language>en</dc:language></metadata><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="c1"/><itemref idref="c2"/></spine></package>`);
+  zip.file("OEBPS/toc.ncx", `<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head/><docTitle><text>Paged</text></docTitle>
+<navMap><navPoint id="n1" playOrder="1"><navLabel><text>One</text></navLabel><content src="c1.xhtml"/></navPoint><navPoint id="n2" playOrder="2"><navLabel><text>Two</text></navLabel><content src="c2.xhtml"/></navPoint></navMap>
+<pageList>${range(1, n).map((p) => `<pageTarget id="pt${p}" type="normal" value="${p}" playOrder="${p + 2}"><navLabel><text>${p}</text></navLabel><content src="${p <= half ? "c1" : "c2"}.xhtml#p${p}"/></pageTarget>`).join("")}</pageList></ncx>`);
+  zip.file("OEBPS/c1.xhtml", chapter(range(1, half)));
+  zip.file("OEBPS/c2.xhtml", chapter(range(half + 1, n)));
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
+
+/* A minimal PDF of blank pages, sizes in points; `catalog` adds entries to the catalog. */
+function blankPdf(sizes, catalog = "") {
   const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Catalog /Pages 2 0 R ${catalog}>>`,
     `<< /Type /Pages /Kids [${sizes.map((_, i) => `${i + 3} 0 R`).join(" ")}] /Count ${sizes.length} >>`,
     ...sizes.map(([w, h]) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] >>`),
   ];

@@ -37,6 +37,10 @@ click *More info → Run anyway*.
 - **Markdown**: a typeset page with highlighted code blocks.
 - **Contents** (`Ctrl+T`): PDF outline, EPUB table of contents, Markdown headings.
 - **Find** (`Ctrl+F`): `Enter` / `Shift+Enter` for next / previous.
+- **Go to page** (`Ctrl+G`, or click the page counter): type a page and press `Enter`. PDFs
+  take the printed page too (`xii`, or `50` when page 50 is the PDF's 64th) and the counter
+  shows it, as in `50 (64 / 400)`. EPUBs use the publisher's page numbers when the book has
+  them; other EPUBs and Markdown go to a percentage.
 - **Reading options** (the **Aa** button, `Ctrl+Shift+A`): text size, theme (Light, Sepia,
   Dark or follow the system) and, for EPUB and Markdown, font, line spacing, line length and
   justified text. Lines stay a comfortable length however wide the window is.

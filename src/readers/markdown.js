@@ -159,6 +159,14 @@ export async function openMarkdown(view, book, ctx) {
         children: [],
       }));
     },
+    /* Go to: one long page, so a percentage. */
+    jumpInfo: () => ({ value: String(Math.round(progress() * 100)), suffix: "%", unit: "percent" }),
+    jumpTo(text) {
+      const t = text.trim().replace(/\s*%$/, "");
+      if (!/^\d+(\.\d+)?$/.test(t)) return false;
+      scroller.scrollTop = (Math.min(100, Number(t)) / 100) * (scroller.scrollHeight - scroller.clientHeight);
+      return true;
+    },
     position() {
       return { position: { scroll: progress(), scale: SCALES[scaleIdx] }, progress: progress() };
     },

@@ -60,7 +60,11 @@
       </div>
       <div id="book-title" class="tb-title"></div>
       <div class="tb-group">
-        <span id="status" class="tb-status"></span>
+        <button id="status" class="tb-status" type="button" title="Go to page (Ctrl+G)"></button>
+        <form id="goto" class="tb-goto" hidden>
+          <input id="goto-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Go to page">
+          <span id="goto-suffix"></span>
+        </form>
         <button id="find-btn" class="icon-btn" type="button" title="Find (Ctrl+F)" aria-label="Find">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
         </button>

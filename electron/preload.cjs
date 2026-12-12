@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld("booklet", {
 
   onOpenRequest: on("book:open-request"),
   onMenu: (fn) => {
-    const names = ["open", "close", "settings", "find", "toc", "explain", "reading", "zoom-in", "zoom-out", "zoom-reset"];
+    const names = ["open", "close", "settings", "find", "toc", "goto", "explain", "reading", "zoom-in", "zoom-out", "zoom-reset"];
     const offs = names.map((n) => on("menu:" + n)(() => fn(n)));
     return () => offs.forEach((off) => off());
   },

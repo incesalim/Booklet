@@ -56,6 +56,11 @@ export async function openEpub(view, book, ctx) {
   let lastHref = null;
   let percentage = null;
   let chapter = "";
+  /* Printed page numbers, when the publisher marked them (the EPUB page list). */
+  let printPages = [];
+  let lastPrint = 0;
+  let printPage = 0;     /* at the top of the screen */
+  let printPageEnd = 0;  /* at the bottom: a screen often holds the end of one and the start of the next */
 
   /* ---------- layout: a readable line, one page or two ---------- */
 
@@ -135,15 +140,42 @@ export async function openEpub(view, book, ctx) {
     lastCfi = loc.start.cfi;
     lastHref = loc.start.href;
     chapter = chapterAt(loc.start.index) || chapter;
+    printPage = printPageAt(loc.start);
+    printPageEnd = Math.max(printPage, printPageAt(loc.end || loc.start));
     ctx.onClearSelection();
-    if (epub.locations.length()) {
-      percentage = epub.locations.percentageFromCfi(lastCfi);
-      ctx.onStatus(`${Math.round(percentage * 100)}%`);
-    } else {
-      ctx.onStatus("");
-    }
+    if (epub.locations.length()) percentage = epub.locations.percentageFromCfi(lastCfi);
+    ctx.onStatus(statusText());
     ctx.onPosition();
   });
+
+  /* The status shows the printed page when the book has them, else how far in. */
+  function statusText() {
+    if (lastPrint && printPage) {
+      const shown = printPageEnd > printPage ? `${printPage}–${printPageEnd}` : printPage;
+      return `${shown} / ${lastPrint}`;
+    }
+    return percentage === null ? "" : `${Math.round(percentage * 100)}%`;
+  }
+
+  /* The printed page at a place on screen: the last page break before it, in
+     this chapter or an earlier one. */
+  function printPageAt(at) {
+    if (!lastPrint || !at) return 0;
+    let best = null;
+    for (const p of printPages) if (p.index < at.index) best = p;
+    const doc = rendition.getContents().find((c) => c.sectionIndex === at.index)?.document;
+    let node = null;
+    try { node = rendition.getRange(at.cfi)?.startContainer; } catch {}
+    for (const p of printPages) {
+      if (p.index !== at.index) continue;
+      if (!p.id) { best = p; continue; }
+      const el = doc?.getElementById(p.id);
+      if (!el || !node) continue;
+      if (el === node || el.contains(node) || el.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) best = p;
+      else break;
+    }
+    return (best || printPages[0]).page;
+  }
 
   /* Selection → explain. The range lives in the chapter iframe; shift its
      rect into page coordinates with the iframe's own position. */
@@ -198,6 +230,18 @@ export async function openEpub(view, book, ctx) {
     return best?.label || "";
   }
 
+  /* Read only after the navigation has loaded: epub.js resolves its own
+     `loaded.pageList` promise before it has parsed the list. */
+  printPages = (epub.pageList?.pageList || [])
+    .map((p) => {
+      const [file, id] = String(p.href || "").split("#");
+      const item = Number.isFinite(p.page) && file ? epub.spine.get(file) : null;
+      return item ? { page: p.page, href: p.href, index: item.index, id } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.index - b.index);
+  lastPrint = printPages.length > 1 ? Math.max(...printPages.map((p) => p.page)) : 0;
+
   ro.observe(view);
 
   const start = book.position?.cfi;
@@ -209,10 +253,10 @@ export async function openEpub(view, book, ctx) {
   relayout();
 
   /* Whole-book percentages need a locations index; build it in the background. */
-  epub.locations.generate(1200).then(() => {
+  const locationsReady = epub.locations.generate(1200).then(() => {
     if (destroyed || !lastCfi) return;
     percentage = epub.locations.percentageFromCfi(lastCfi);
-    ctx.onStatus(`${Math.round(percentage * 100)}%`);
+    ctx.onStatus(statusText());
     ctx.onPosition();
   }).catch(() => {});
 
@@ -277,6 +321,30 @@ export async function openEpub(view, book, ctx) {
       reflow();
     },
     where: () => chapter,
+    /* Go to page: a printed page when the book has them, else a percentage. */
+    jumpInfo() {
+      if (lastPrint) return { value: printPage ? String(printPage) : "", suffix: `/ ${lastPrint}`, unit: "page" };
+      return { value: percentage === null ? "" : String(Math.round(percentage * 100)), suffix: "%", unit: "percent" };
+    },
+    jumpTo(text) {
+      const t = text.trim().replace(/\s*%$/, "");
+      if (!/^\d+(\.\d+)?$/.test(t)) return false;
+      const n = Number(t);
+      if (lastPrint) {
+        /* Not every number is marked; land on the last one before it. */
+        const target = printPages.find((p) => p.page === n)
+          || printPages.reduce((best, p) => (p.page <= n && (!best || p.page > best.page) ? p : best), null)
+          || printPages[0];
+        rendition.display(target.href).catch(() => {});
+        return true;
+      }
+      const at = Math.min(100, n) / 100;
+      locationsReady.then(() => {
+        const cfi = !destroyed && epub.locations.length() && epub.locations.cfiFromPercentage(at);
+        if (cfi) rendition.display(cfi).catch(() => {});
+      });
+      return true;
+    },
     keepInView(anchor) {
       if (anchor?.cfi) rendition.display(anchor.cfi).catch(() => {});
     },

@@ -342,6 +342,7 @@ async function openBook(load, { keepNotice = false } = {}) {
     const reader = await OPENERS[book.kind](view, book, readerContext(book));
     if (ticket !== opening) { reader.destroy(); return; }
     current = { book, reader };
+    statusEl.title = reader.jumpInfo?.().unit === "percent" ? "Go to a percentage (Ctrl+G)" : "Go to page (Ctrl+G)";
     const title = junkTitle(reader.title) ? named.title : reader.title;
     $("book-title").textContent = title;
     api.setTitle(title);
@@ -372,6 +373,7 @@ function rememberBookInfo(book, reader) {
 
 function closeBook() {
   hideBubble();
+  closeGoto(false);
   closeFind();
   closeToc();
   closeReading();
@@ -509,6 +511,48 @@ findInput.addEventListener("keydown", (e) => {
 $("find-next").addEventListener("click", () => runFind(false));
 $("find-prev").addEventListener("click", () => runFind(true));
 $("find-close").addEventListener("click", closeFind);
+
+/* ---------------- go to page ---------------- */
+
+/* The page counter in the toolbar turns into a box: type a page (or, in a book
+   without pages, a percentage) and press Enter. */
+const gotoForm = $("goto");
+const gotoInput = $("goto-input");
+
+function openGoto() {
+  if (!current?.reader.jumpInfo) return;
+  closeReading();
+  const { value, suffix, unit } = current.reader.jumpInfo();
+  $("goto-suffix").textContent = suffix;
+  gotoInput.value = value;
+  gotoInput.classList.remove("invalid");
+  gotoInput.setAttribute("aria-label", unit === "percent" ? "Go to percentage" : "Go to page");
+  const digits = (suffix.match(/\d+(?!.*\d)/) || [""])[0].length;
+  gotoInput.style.setProperty("--chars", Math.max(2, digits, value.length));
+  statusEl.hidden = true;
+  gotoForm.hidden = false;
+  gotoInput.focus();
+  gotoInput.select();
+}
+
+function closeGoto(refocus = true) {
+  if (gotoForm.hidden) return;
+  gotoForm.hidden = true;
+  statusEl.hidden = false;
+  if (refocus) current?.reader.focus();
+}
+
+gotoForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (current?.reader.jumpTo(gotoInput.value)) closeGoto();
+  else { gotoInput.classList.add("invalid"); gotoInput.select(); }
+});
+gotoInput.addEventListener("input", () => gotoInput.classList.remove("invalid"));
+gotoInput.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeGoto(); }
+});
+gotoInput.addEventListener("blur", () => closeGoto(false));
+statusEl.addEventListener("click", openGoto);
 
 /* ---------------- reading options (Aa) ---------------- */
 
@@ -687,6 +731,7 @@ function handleKey(e) {
      pressed inside an EPUB chapter (an iframe the menu can't see). */
   if (mod && e.key.toLowerCase() === "f") { e.preventDefault?.(); openFind(); return; }
   if (mod && e.key.toLowerCase() === "e") { e.preventDefault?.(); isPanelOpen() ? closePanel() : openPanel(); return; }
+  if (mod && e.key.toLowerCase() === "g") { e.preventDefault?.(); openGoto(); return; }
   if (mod) return;
 
   const r = current.reader;
@@ -724,6 +769,7 @@ api.onMenu((cmd) => {
     case "settings": if (!dlg.open) openSettings(); break;
     case "find": openFind(); break;
     case "toc": toggleToc(); break;
+    case "goto": openGoto(); break;
     case "explain": if (current) (isPanelOpen() ? closePanel() : openPanel()); break;
     case "reading": readingPanel.hidden ? openReading() : closeReading(); break;
     case "zoom-in": current?.reader.zoom(1); break;

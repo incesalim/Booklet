@@ -329,7 +329,23 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .tb-group { display: flex; align-items: center; gap: 2px; }
 .tb-group:last-child { justify-content: flex-end; }
 .tb-title { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 13px; }
-.tb-status { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 6px; white-space: nowrap; }
+.tb-status, .tb-goto { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 4px; white-space: nowrap; }
+.tb-status { border: 0; border-radius: 6px; background: none; padding: 4px 7px; cursor: pointer; }
+.tb-status:hover { background: var(--surface-2); color: var(--text); }
+.tb-status:empty { display: none; }
+.tb-goto { display: flex; align-items: center; gap: 5px; padding-right: 3px; }
+#goto-input {
+  width: calc(var(--chars, 3) * 1ch + 16px);
+  padding: 3px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  outline: none;
+}
+#goto-input.invalid { border-color: var(--danger); }
 
 #findbar {
   position: absolute;

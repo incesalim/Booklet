@@ -531,6 +531,7 @@ function buildMenu() {
       submenu: [
         { label: "&Find…", accelerator: "CmdOrCtrl+F", click: send("menu:find") },
         { label: "&Contents", accelerator: "CmdOrCtrl+T", click: send("menu:toc") },
+        { label: "&Go to page…", accelerator: "CmdOrCtrl+G", click: send("menu:goto") },
         { label: "&Explanations", accelerator: "CmdOrCtrl+E", click: send("menu:explain") },
         { label: "&Reading options", accelerator: "CmdOrCtrl+Shift+A", click: send("menu:reading") },
         { type: "separator" },

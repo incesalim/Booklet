@@ -90,9 +90,18 @@ export async function openPdf(view, book, ctx) {
   const title = meta?.info?.Title && String(meta.info.Title).trim();
   const author = meta?.info?.Author && String(meta.info.Author).trim();
 
+  /* Printed page numbers ("xii", "50"), when the PDF carries them and they
+     say something the page count doesn't. */
+  const rawLabels = await pdf.getPageLabels().catch(() => null);
+  const labels = Array.isArray(rawLabels) && rawLabels.length === pdf.numPages
+    && rawLabels.some((l, i) => l && l !== String(i + 1)) ? rawLabels : null;
+  const labelOf = (n) => (labels?.[n - 1] && labels[n - 1] !== String(n) ? labels[n - 1] : "");
+  const count = (n) => `${n} / ${pdf.numPages}`;
+
   const report = () => {
     if (destroyed) return;
-    ctx.onStatus(`${viewer.currentPageNumber} / ${pdf.numPages}`);
+    const n = viewer.currentPageNumber;
+    ctx.onStatus(labelOf(n) ? `${labelOf(n)} (${count(n)})` : count(n));
     ctx.onPosition();
   };
   eventBus.on("pagechanging", report);
@@ -198,6 +207,22 @@ export async function openPdf(view, book, ctx) {
       };
     },
     where: () => `Page ${viewer.currentPageNumber.toLocaleString()} of ${pdf.numPages.toLocaleString()}`,
+    /* Go to page: a printed page label first, then a plain page number. */
+    jumpInfo() {
+      const n = viewer.currentPageNumber;
+      return labelOf(n)
+        ? { value: labelOf(n), suffix: `(${count(n)})`, unit: "page" }
+        : { value: String(n), suffix: `/ ${pdf.numPages}`, unit: "page" };
+    },
+    jumpTo(text) {
+      const t = text.trim().toLowerCase();
+      if (!t) return false;
+      let page = labels ? labels.findIndex((l) => l && l.trim().toLowerCase() === t) + 1 : 0;
+      if (!page && /^\d+$/.test(t)) page = Math.min(pdf.numPages, Math.max(1, Number(t)));
+      if (!page) return false;
+      viewer.currentPageNumber = page;
+      return true;
+    },
     /* Bring a phrase back on screen after the side panel changed the zoom. */
     keepInView(anchor) {
       const div = anchor && viewer.getPageView(anchor.page - 1)?.div;
