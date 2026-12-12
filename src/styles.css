@@ -301,7 +301,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   pointer-events: none;
 }
 .gen-title {
-  font: 600 12cqi/1.12 var(--reading-font);
+  font: 600 var(--ts, 12cqi)/1.12 var(--reading-font);
   letter-spacing: -0.01em;
   overflow-wrap: break-word;
   display: -webkit-box;

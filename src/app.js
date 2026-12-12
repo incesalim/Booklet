@@ -138,6 +138,9 @@ function coverEl(it, title) {
     const t = document.createElement("span");
     t.className = "gen-title";
     t.textContent = title;
+    /* Shrink so the longest word fits a line instead of breaking mid-word. */
+    const longest = Math.max(...title.split(/\s+/).map((w) => w.length));
+    t.style.setProperty("--ts", Math.min(12, 74 / (longest * 0.62)).toFixed(2) + "cqi");
     const k = document.createElement("span");
     k.className = "gen-kind";
     k.textContent = KIND_LABEL[it.kind] || "";
