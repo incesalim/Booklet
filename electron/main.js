@@ -7,7 +7,8 @@
  * a CSP that forbids network traffic — it can only ask through preload.cjs.
  */
 import { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, safeStorage, shell, nativeTheme } from "electron";
-import { readFile, writeFile, mkdir, stat, rename } from "node:fs/promises";
+import { readFile, writeFile, mkdir, stat, rename, unlink } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { explain, testKey, PROVIDERS } from "./explain.js";
@@ -97,10 +98,19 @@ function serialized(fn) {
 
 /* Settings. The key is stored encrypted when the OS offers it (DPAPI on
    Windows, Keychain on macOS, libsecret on Linux) and never sent to the page. */
-const DEFAULT_SETTINGS = { provider: "openrouter", model: "", lang: "auto", theme: "system", keyEnc: "", keyPlain: "" };
+/* How reflowable books (EPUB, Markdown) are set. PDF pages keep their own layout. */
+const READING = {
+  font: ["original", "serif", "sans"],
+  spacing: ["compact", "normal", "relaxed"],
+  width: ["narrow", "normal", "wide"],
+};
+const DEFAULT_READING = { font: "original", spacing: "normal", width: "normal", justify: false };
+const DEFAULT_SETTINGS = { provider: "openrouter", model: "", lang: "auto", theme: "system", keyEnc: "", keyPlain: "", reading: DEFAULT_READING };
 
 async function loadSettings() {
-  return { ...DEFAULT_SETTINGS, ...(await readJson("settings.json", {})) };
+  const s = { ...DEFAULT_SETTINGS, ...(await readJson("settings.json", {})) };
+  s.reading = { ...DEFAULT_READING, ...(s.reading && typeof s.reading === "object" ? s.reading : {}) };
+  return s;
 }
 
 function decodeKey(s) {
@@ -124,6 +134,7 @@ function publicSettings(s) {
     model: s.model,
     lang: s.lang,
     theme: s.theme,
+    reading: s.reading,
     hasKey: Boolean(decodeKey(s)),
     keyEncrypted: Boolean(s.keyEnc),
     providers: Object.fromEntries(
@@ -153,13 +164,32 @@ async function touchBookNow(filePath, patch) {
   return lib.books[filePath];
 }
 
+/* Covers: a small JPEG per book, drawn by the page from the book itself
+   (EPUB cover image, PDF first page) and kept in covers/. */
+const coverFile = (name) => path.join(app.getPath("userData"), "covers", name);
+const coverName = (filePath) => createHash("sha1").update(filePath).digest("hex").slice(0, 20) + ".jpg";
+
+async function coverDataUrl(name) {
+  if (!name) return null;
+  try {
+    return "data:image/jpeg;base64," + (await readFile(coverFile(name))).toString("base64");
+  } catch {
+    return null;
+  }
+}
+
+const kindOf = (filePath) => {
+  const ext = path.extname(filePath).toLowerCase();
+  return ext === ".pdf" ? "pdf" : ext === ".epub" ? "epub" : "md";
+};
+
 /* ---------------- IPC ---------------- */
 
 async function readBook(filePath) {
   const ext = path.extname(filePath).toLowerCase();
-  if (!BOOK_EXT.has(ext)) throw new Error("Booklet reads PDF, EPUB and Markdown files.");
+  if (!BOOK_EXT.has(ext)) throw Object.assign(new Error("Booklet reads PDF, EPUB and Markdown files."), { code: "TYPE" });
   const info = await stat(filePath);
-  if (!info.isFile()) throw new Error("That isn't a file.");
+  if (!info.isFile()) throw Object.assign(new Error("That's a folder, not a book."), { code: "EISDIR" });
   const data = await readFile(filePath);
   const lib = await loadLibrary();
   const saved = lib.books[filePath] || {};
@@ -168,12 +198,54 @@ async function readBook(filePath) {
   return {
     path: filePath,
     name: path.basename(filePath),
-    kind: ext === ".pdf" ? "pdf" : ext === ".epub" ? "epub" : "md",
+    kind: kindOf(filePath),
     /* Uint8Array crosses IPC as a structured clone — no base64 detour. */
     data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
     position: saved.position ?? null,
     title: entry.title || null,
+    hasCover: Boolean(entry.cover),
   };
+}
+
+/* Open a book, or say plainly why not: the page shows the message as is,
+   and offers "Find it…" for a book that has moved. */
+async function openOrExplain(filePath) {
+  try {
+    return await readBook(filePath);
+  } catch (e) {
+    const name = path.basename(filePath);
+    const known = Boolean((await loadLibrary()).books[filePath]);
+    const failure = (code, message) => ({ failed: true, code, message, path: filePath, name, known });
+    switch (e.code) {
+      case "ENOENT": case "ENOTDIR":
+        return failure("missing", `Can't find “${name}”. It may have been moved, renamed or deleted.`);
+      case "EACCES": case "EPERM":
+        return failure("denied", `Booklet isn't allowed to read “${name}”. Check the file's permissions.`);
+      case "EBUSY":
+        return failure("busy", `“${name}” is locked by another program. Close it there and try again.`);
+      case "TYPE": case "EISDIR":
+        return failure("type", e.message);
+      default:
+        return failure("error", `Couldn't open “${name}”: ${e.message}`);
+    }
+  }
+}
+
+/* Explanations asked in a book, kept so they're there when you come back. */
+const MAX_EXPLANATIONS = 100;
+function cleanExplanations(list) {
+  if (!Array.isArray(list)) return [];
+  const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+  return list.slice(-MAX_EXPLANATIONS).map((e) => ({
+    text: str(e?.text, 1000),
+    context: str(e?.context, 1200),
+    answer: str(e?.answer, 6000),
+    model: str(e?.model, 200),
+    at: typeof e?.at === "number" ? e.at : Date.now(),
+    followUps: Array.isArray(e?.followUps)
+      ? e.followUps.slice(-12).map((f) => ({ q: str(f?.q, 500), a: str(f?.a, 6000), model: str(f?.model, 200) }))
+      : [],
+  })).filter((e) => e.text && e.answer);
 }
 
 function registerIpc() {
@@ -187,7 +259,7 @@ function registerIpc() {
       ],
     });
     if (res.canceled || !res.filePaths[0]) return null;
-    return readBook(res.filePaths[0]);
+    return openOrExplain(res.filePaths[0]);
   });
 
   /* Library entries and paths the OS handed us. */
@@ -196,13 +268,13 @@ function registerIpc() {
     const p = path.resolve(filePath);
     const lib = await loadLibrary();
     if (!allowedPaths.has(p) && !lib.books[p]) throw new Error("Booklet can only open files you chose.");
-    return readBook(p);
+    return openOrExplain(p);
   });
 
   /* Preload resolves the dropped File object to its path; the page can't fake one. */
   ipcMain.handle("book:open-dropped", async (_e, filePath) => {
     if (typeof filePath !== "string" || !filePath) throw new Error("Drop a file from your computer.");
-    return readBook(path.resolve(filePath));
+    return openOrExplain(path.resolve(filePath));
   });
 
   ipcMain.handle("book:pending", () => {
@@ -214,25 +286,99 @@ function registerIpc() {
 
   ipcMain.handle("library:recent", async () => {
     const lib = await loadLibrary();
-    return Object.values(lib.books)
+    const books = Object.values(lib.books)
       .sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0))
-      .slice(0, MAX_RECENT)
-      .map(({ path: p, name, title, openedAt, progress }) => ({ path: p, name, title, openedAt, progress }));
+      .slice(0, MAX_RECENT);
+    return Promise.all(books.map(async (b) => ({
+      path: b.path,
+      name: b.name,
+      kind: kindOf(b.path),
+      title: b.title,
+      author: b.author || null,
+      where: b.where || null,
+      openedAt: b.openedAt,
+      progress: b.progress,
+      cover: await coverDataUrl(b.cover),
+      missing: !(await stat(b.path).then((i) => i.isFile(), () => false)),
+    })));
   });
 
   ipcMain.handle("library:forget", (_e, filePath) => serialized(async () => {
     const lib = await loadLibrary();
+    const cover = lib.books[filePath]?.cover;
     delete lib.books[filePath];
     await writeJson("library.json", lib);
+    if (cover) await unlink(coverFile(cover)).catch(() => {});
   }));
 
-  ipcMain.handle("library:save-position", async (_e, filePath, position, progress, title) => {
+  /* A book moved: pick its new place and carry the reading position, cover
+     and explanations over. Returns the opened book, like book:pick. */
+  ipcMain.handle("library:locate", async (_e, oldPath) => {
+    const lib = await loadLibrary();
+    const entry = lib.books[oldPath];
+    if (!entry) return null;
+    const ext = path.extname(oldPath).toLowerCase();
+    const res = await dialog.showOpenDialog(win, {
+      title: `Find “${entry.name}”`,
+      defaultPath: path.dirname(oldPath),
+      properties: ["openFile"],
+      filters: [{ name: entry.name, extensions: [ext.slice(1)] }, { name: "All files", extensions: ["*"] }],
+    });
+    if (res.canceled || !res.filePaths[0]) return null;
+    const newPath = path.resolve(res.filePaths[0]);
+    if (newPath !== oldPath) {
+      await serialized(async () => {
+        const l = await loadLibrary();
+        const old = l.books[oldPath];
+        if (!old) return;
+        delete l.books[oldPath];
+        l.books[newPath] = { ...old, ...(l.books[newPath] || {}), position: old.position, progress: old.progress, path: newPath, name: path.basename(newPath) };
+        await writeJson("library.json", l);
+        const notes = await readJson("explanations.json", {});
+        if (notes[oldPath]) { notes[newPath] = notes[oldPath]; delete notes[oldPath]; await writeJson("explanations.json", notes); }
+      });
+    }
+    allowedPaths.add(newPath);
+    return openOrExplain(newPath);
+  });
+
+  ipcMain.handle("library:save-position", async (_e, filePath, position, progress, title, where) => {
     if (!allowedPaths.has(filePath)) return;
     const patch = { position };
     if (typeof progress === "number") patch.progress = Math.max(0, Math.min(1, progress));
     if (title) patch.title = String(title).slice(0, 300);
+    if (typeof where === "string") patch.where = where.slice(0, 200);
     await touchBook(filePath, patch);
   });
+
+  /* Author and cover, read from the book once it's open. */
+  ipcMain.handle("library:save-info", async (_e, filePath, info) => {
+    if (!allowedPaths.has(filePath) || !info || typeof info !== "object") return;
+    const patch = {};
+    if (typeof info.author === "string" && info.author.trim()) patch.author = info.author.trim().slice(0, 200);
+    const m = typeof info.cover === "string" && /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(info.cover);
+    if (m && m[1].length < 800_000) {
+      const name = coverName(filePath);
+      await mkdir(path.dirname(coverFile(name)), { recursive: true });
+      await writeFile(coverFile(name), Buffer.from(m[1], "base64"));
+      patch.cover = name;
+    }
+    if (Object.keys(patch).length) await touchBook(filePath, patch);
+  });
+
+  ipcMain.handle("explain:history", async (_e, filePath) => {
+    if (!allowedPaths.has(filePath)) return [];
+    return cleanExplanations((await readJson("explanations.json", {}))[filePath]);
+  });
+
+  ipcMain.handle("explain:save-history", (_e, filePath, list) => serialized(async () => {
+    if (!allowedPaths.has(filePath)) return;
+    const notes = await readJson("explanations.json", {});
+    const clean = cleanExplanations(list);
+    if (clean.length) notes[filePath] = clean;
+    else delete notes[filePath];
+    await writeJson("explanations.json", notes);
+  }));
 
   ipcMain.handle("settings:get", async () => publicSettings(await loadSettings()));
 
@@ -242,6 +388,12 @@ function registerIpc() {
     if (typeof incoming.model === "string") s.model = incoming.model.trim();
     if (typeof incoming.lang === "string") s.lang = incoming.lang.trim() || "auto";
     if (["system", "light", "dark", "sepia"].includes(incoming.theme)) s.theme = incoming.theme;
+    if (incoming.reading && typeof incoming.reading === "object") {
+      const r = { ...s.reading };
+      for (const [k, allowed] of Object.entries(READING)) if (allowed.includes(incoming.reading[k])) r[k] = incoming.reading[k];
+      if (typeof incoming.reading.justify === "boolean") r.justify = incoming.reading.justify;
+      s.reading = r;
+    }
     if (incoming.clearKey) Object.assign(s, encodeKey(""));
     else if (typeof incoming.key === "string" && incoming.key.trim()) Object.assign(s, encodeKey(incoming.key.trim()));
     await writeJson("settings.json", s);
@@ -336,6 +488,8 @@ function buildMenu() {
       submenu: [
         { label: "&Find…", accelerator: "CmdOrCtrl+F", click: send("menu:find") },
         { label: "&Contents", accelerator: "CmdOrCtrl+T", click: send("menu:toc") },
+        { label: "&Explanations", accelerator: "CmdOrCtrl+E", click: send("menu:explain") },
+        { label: "&Reading options", accelerator: "CmdOrCtrl+Shift+A", click: send("menu:reading") },
         { type: "separator" },
         { label: "Zoom &in", accelerator: "CmdOrCtrl+=", click: send("menu:zoom-in") },
         { label: "Zoom &out", accelerator: "CmdOrCtrl+-", click: send("menu:zoom-out") },

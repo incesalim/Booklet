@@ -63,7 +63,7 @@ export async function openMarkdown(view, book, ctx) {
     const t = sel ? String(sel).trim() : "";
     if (!t || !sel.rangeCount || !body.contains(sel.anchorNode)) return;
     const range = sel.getRangeAt(0);
-    ctx.onSelect({ text: t, context: blockText(range.startContainer), rect: range.getBoundingClientRect() });
+    ctx.onSelect({ text: t, context: blockText(range.startContainer), rect: range.getBoundingClientRect(), anchor: { range: range.cloneRange() } });
   };
   scroller.addEventListener("pointerup", () => setTimeout(offerSelection, 0));
   scroller.addEventListener("keyup", (e) => { if (e.shiftKey) offerSelection(); });
@@ -84,6 +84,7 @@ export async function openMarkdown(view, book, ctx) {
 
   return {
     title,
+    author: null,
     focus: () => scroller.focus({ preventScroll: true }),
     next: () => scroller.scrollBy({ top: scroller.clientHeight * 0.9, behavior: "smooth" }),
     prev: () => scroller.scrollBy({ top: -scroller.clientHeight * 0.9, behavior: "smooth" }),
@@ -94,7 +95,41 @@ export async function openMarkdown(view, book, ctx) {
       applyScale();
       scroller.scrollTop = anchor * (scroller.scrollHeight - scroller.clientHeight);
       ctx.onPosition();
+      ctx.onSize();
     },
+    size: () => ({
+      label: Math.round(SCALES[scaleIdx] * 100) + "%",
+      fit: false,
+      smaller: scaleIdx > 0,
+      larger: scaleIdx < SCALES.length - 1,
+    }),
+    /* Type settings live in CSS (data attributes on the view); keep the
+       reading position while the text re-flows. */
+    setReading() {
+      const at = progress();
+      requestAnimationFrame(() => { scroller.scrollTop = at * (scroller.scrollHeight - scroller.clientHeight); });
+    },
+    /* The section you're in: the last heading above the top of the window. */
+    where() {
+      const top = scroller.getBoundingClientRect().top + 8;
+      let label = "";
+      for (const h of headings) {
+        if (h.getBoundingClientRect().top > top) break;
+        label = h.textContent.trim();
+      }
+      return label;
+    },
+    keepInView(anchor) {
+      const r = anchor?.range?.getBoundingClientRect();
+      if (!r) return;
+      const host = scroller.getBoundingClientRect();
+      if (r.top < host.top + 24 || r.bottom > host.bottom - 24) scroller.scrollTop += r.top - host.top - scroller.clientHeight / 3;
+    },
+    markExplained(anchor) {
+      if (anchor?.range) CSS.highlights.set("booklet-explained", new Highlight(anchor.range));
+    },
+    clearExplained() { CSS.highlights.delete("booklet-explained"); },
+    cover: async () => null,
     find(query, { previous = false } = {}) {
       if (query !== find.query) {
         find = { query, ranges: findRanges(body, query), idx: -1 };
@@ -130,6 +165,7 @@ export async function openMarkdown(view, book, ctx) {
     setTheme() {},
     destroy() {
       clearHighlights();
+      CSS.highlights.delete("booklet-explained");
       scroller.remove();
     },
   };

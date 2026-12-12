@@ -10,6 +10,10 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.mjs";
 
 const ZOOM_STEPS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 const CSS_PX_PER_PT = 96 / 72; /* pdf.js draws a page 1pt = 1/72in at 96 CSS px per inch */
+/* "Fit width" stops growing here: past it, a wide window only makes the
+   letters bigger (a 12pt line at 1.3 is already ~21px) and the page loses
+   its edges. pdf.js's own "auto" zoom stops at 1.25 for the same reason. */
+const FIT_MAX = 1.3;
 
 export async function openPdf(view, book, ctx) {
   const scroller = document.createElement("div");
@@ -61,8 +65,8 @@ export async function openPdf(view, book, ctx) {
   let fitWidth = false;
   let fitTo = 0;
   const fit = () => {
-    if (!fitTo) viewer.currentScaleValue = "page-width"; /* couldn't measure: pdf.js's own fit */
-    else if (scroller.clientWidth) viewer.currentScale = scroller.clientWidth / fitTo;
+    if (!fitTo) viewer.currentScaleValue = "auto"; /* couldn't measure: pdf.js's own capped fit */
+    else if (scroller.clientWidth) viewer.currentScale = Math.min(FIT_MAX, scroller.clientWidth / fitTo);
   };
   const setScale = (value) => {
     fitWidth = value === "page-width";
@@ -84,6 +88,7 @@ export async function openPdf(view, book, ctx) {
 
   const meta = await pdf.getMetadata().catch(() => null);
   const title = meta?.info?.Title && String(meta.info.Title).trim();
+  const author = meta?.info?.Author && String(meta.info.Author).trim();
 
   const report = () => {
     if (destroyed) return;
@@ -91,7 +96,7 @@ export async function openPdf(view, book, ctx) {
     ctx.onPosition();
   };
   eventBus.on("pagechanging", report);
-  eventBus.on("scalechanging", () => { ctx.onClearSelection(); report(); });
+  eventBus.on("scalechanging", () => { ctx.onClearSelection(); report(); ctx.onSize(); });
   scroller.addEventListener("scroll", () => ctx.onClearSelection(), { passive: true });
 
   /* Keep "fit to width" fitting when the window resizes. */
@@ -110,13 +115,55 @@ export async function openPdf(view, book, ctx) {
   });
   let lastQuery = "";
 
+  /* The explained phrase, kept as character offsets into its page's text
+     layer: pdf.js redraws that layer whenever the zoom changes, so the
+     highlight is painted again each time the page's text comes back. */
+  const layerOf = (page) => viewer.getPageView(page - 1)?.div?.querySelector(".textLayer");
+  const offsetIn = (layer, node, offset) => {
+    if (!layer || !layer.contains(node)) return -1;
+    const r = document.createRange();
+    r.setStart(layer, 0);
+    r.setEnd(node, offset);
+    return r.toString().length;
+  };
+  const rangeIn = (layer, start, end) => {
+    const w = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+    const r = document.createRange();
+    let n = 0, started = false;
+    for (let t = w.nextNode(); t; t = w.nextNode()) {
+      const next = n + t.length;
+      if (!started && start < next) { r.setStart(t, start - n); started = true; }
+      if (started && end <= next) { r.setEnd(t, end - n); return r; }
+      n = next;
+    }
+    return null;
+  };
+  let marked = null;
+  const paintMark = () => {
+    const layer = marked && marked.start >= 0 && layerOf(marked.page);
+    const r = layer && rangeIn(layer, marked.start, marked.end);
+    if (r) CSS.highlights.set("booklet-explained", new Highlight(r));
+  };
+  eventBus.on("textlayerrendered", ({ pageNumber }) => { if (marked && pageNumber === marked.page) paintMark(); });
+
   /* Selection → explain */
   const offerSelection = () => {
     const sel = document.getSelection();
     const text = sel ? String(sel).trim() : "";
     if (!text || !sel.rangeCount || !scroller.contains(sel.anchorNode)) return;
     const range = sel.getRangeAt(0);
-    ctx.onSelect({ text, context: pageText(range, text), rect: range.getBoundingClientRect() });
+    const rect = range.getBoundingClientRect();
+    /* Where the phrase is, in page terms: the text layer is redrawn when the
+       zoom changes, so a DOM range wouldn't survive opening the side panel. */
+    const pageEl = (range.startContainer.parentElement || range.startContainer).closest?.(".page");
+    const page = Number(pageEl?.dataset.pageNumber) || viewer.currentPageNumber;
+    const pr = pageEl?.getBoundingClientRect();
+    const layer = layerOf(page);
+    const start = offsetIn(layer, range.startContainer, range.startOffset);
+    let end = offsetIn(layer, range.endContainer, range.endOffset);
+    if (end < start) end = start + String(range).length;
+    const anchor = { page, y: pr && pr.height ? (rect.top - pr.top) / pr.height : 0, start, end };
+    ctx.onSelect({ text, context: pageText(range, text), rect, anchor });
   };
   scroller.addEventListener("pointerup", () => setTimeout(offerSelection, 0));
   scroller.addEventListener("keyup", (e) => { if (e.shiftKey) offerSelection(); });
@@ -126,16 +173,57 @@ export async function openPdf(view, book, ctx) {
 
   return {
     title,
+    author,
     focus: () => scroller.focus({ preventScroll: true }),
     next: () => viewer.nextPage(),
     prev: () => viewer.previousPage(),
     /* Space/arrows scroll the page natively — the reader handles PageUp/Down. */
     pagedKeys: false,
     zoom(dir) {
-      if (dir === 0) return setScale("page-width");
+      if (dir === 0) setScale("page-width");
+      else {
+        const cur = viewer.currentScale;
+        const next = dir > 0 ? ZOOM_STEPS.find((z) => z > cur + 0.01) : [...ZOOM_STEPS].reverse().find((z) => z < cur - 0.01);
+        if (next) setScale(next);
+      }
+      ctx.onSize();
+    },
+    size() {
       const cur = viewer.currentScale;
-      const next = dir > 0 ? ZOOM_STEPS.find((z) => z > cur + 0.01) : [...ZOOM_STEPS].reverse().find((z) => z < cur - 0.01);
-      if (next) setScale(next);
+      return {
+        label: Math.round(cur * 100) + "%",
+        fit: fitWidth,
+        smaller: cur > ZOOM_STEPS[0] + 0.01,
+        larger: cur < ZOOM_STEPS[ZOOM_STEPS.length - 1] - 0.01,
+      };
+    },
+    where: () => `Page ${viewer.currentPageNumber.toLocaleString()} of ${pdf.numPages.toLocaleString()}`,
+    /* Bring a phrase back on screen after the side panel changed the zoom. */
+    keepInView(anchor) {
+      const div = anchor && viewer.getPageView(anchor.page - 1)?.div;
+      if (!div) return;
+      const top = div.offsetTop + anchor.y * div.clientHeight;
+      if (top < scroller.scrollTop + 24 || top > scroller.scrollTop + scroller.clientHeight - 60) {
+        scroller.scrollTop = top - scroller.clientHeight / 3;
+      }
+    },
+    markExplained(anchor) {
+      marked = anchor && anchor.page ? anchor : null;
+      CSS.highlights.delete("booklet-explained");
+      paintMark();
+    },
+    clearExplained() { marked = null; CSS.highlights.delete("booklet-explained"); },
+    setReading() { /* pages keep their own layout */ },
+    /* The first page, small, for the library. */
+    async cover() {
+      const page = await pdf.getPage(1);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: 320 / base.width });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await page.render({ canvas, viewport }).promise;
+      return canvas.toDataURL("image/jpeg", 0.85);
     },
     find(query, { previous = false } = {}) {
       const again = query === lastQuery;
@@ -178,6 +266,8 @@ export async function openPdf(view, book, ctx) {
     setTheme() { /* pages stay paper-white; the surround follows the theme via CSS */ },
     destroy() {
       destroyed = true;
+      marked = null;
+      CSS.highlights.delete("booklet-explained");
       ro.disconnect();
       viewer.setDocument(null);
       linkService.setDocument(null);

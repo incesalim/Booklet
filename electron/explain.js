@@ -24,7 +24,8 @@ function systemPrompt(lang) {
     : `Write in ${lang}.`;
   return (
     "You are a reading companion inside an e-book reader. The reader selected a word or phrase " +
-    "in a book; explain what it means in this context. Be concise: 120 words at most, no preamble, " +
+    "in a book; explain what it means in this context. Be concise: 120 words at most unless the reader " +
+    "asks for more, no preamble, " +
     "no headings, don't repeat the phrase as a title. If it is an idiom or saying, give its meaning " +
     "and a one-line note on its origin. If it is a rare or technical word, give a brief definition " +
     "and one line on how it is used. If it is a name or reference, say who or what it is. " + langLine
@@ -74,7 +75,9 @@ async function call({ provider, model, key }, messages, maxTokens, signal) {
   return { ok: true, answer: typeof answer === "string" ? answer.trim() : "", model: data?.model || useModel };
 }
 
-export async function explain(settings, { text, context, title }) {
+/* history: earlier turns about the same phrase, [{ q, a }] where the first
+   q is empty (the phrase itself) — so a follow-up keeps the whole exchange. */
+export async function explain(settings, { text, context, title, history, question }) {
   text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 1000);
   context = String(context || "").replace(/\s+/g, " ").trim().slice(0, 1200);
   if (!text) return { ok: false, error: "Nothing selected." };
@@ -84,15 +87,20 @@ export async function explain(settings, { text, context, title }) {
   lines.push(`Selected text:\n"${text}"`);
   if (context) lines.push(`Surrounding passage:\n${context}`);
 
-  const res = await call(
-    settings,
-    [
-      { role: "system", content: systemPrompt(settings.lang) },
-      { role: "user", content: lines.join("\n\n") },
-    ],
-    700,
-    AbortSignal.timeout(TIMEOUT_MS)
-  );
+  const messages = [
+    { role: "system", content: systemPrompt(settings.lang) },
+    { role: "user", content: lines.join("\n\n") },
+  ];
+  const ask = typeof question === "string" ? question.trim().slice(0, 500) : "";
+  if (ask) {
+    for (const turn of (Array.isArray(history) ? history : []).slice(-6)) {
+      if (turn?.q) messages.push({ role: "user", content: String(turn.q).slice(0, 500) });
+      if (turn?.a) messages.push({ role: "assistant", content: String(turn.a).slice(0, 4000) });
+    }
+    messages.push({ role: "user", content: ask });
+  }
+
+  const res = await call(settings, messages, ask ? 1200 : 700, AbortSignal.timeout(TIMEOUT_MS));
   if (res.ok && !res.answer) return { ok: false, error: "The model returned an empty answer — try again." };
   return res;
 }

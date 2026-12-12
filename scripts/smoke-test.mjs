@@ -1,6 +1,7 @@
 /* End-to-end smoke test: launch the real app on each sample book, check it
-   renders, select a phrase, ask for an explanation (from a local stand-in
-   API), and check the reading position survives a restart.
+   renders, select a phrase, ask for an explanation and a follow-up (from a
+   local stand-in API), try the reading options, and check the reading
+   position, covers and explanations survive a restart.
 
    Run: npm test   (on Linux without a display: xvfb-run npm test) */
 import { createRequire } from "node:module";
@@ -109,41 +110,65 @@ for (const b of books) {
     check(await page.isVisible("#explain-bubble"), "Explain bubble appears");
     await page.screenshot({ path: path.join(shots, `${b.file}.png`) });
 
-    if (first) {
-      /* No key yet → the card invites the reader to settings. */
-      await page.click("#explain-bubble");
-      await page.waitForSelector("#explain-body [data-open-settings]", { timeout: 5000 }).catch(() => {});
-      check(await page.isVisible("#explain-body [data-open-settings]"), "no key → card offers settings");
+    await page.click("#explain-bubble");
+    await page.waitForSelector("#explain-panel:not([hidden])", { timeout: 5000 }).catch(() => {});
+    check(await page.isVisible("#explain-panel"), "Explain opens the side panel");
 
-      /* Add a key through the settings dialog. */
-      await page.click("#explain-body [data-open-settings]");
+    if (first) {
+      /* No key yet → the panel asks for one; saving it answers the waiting phrase. */
+      await page.waitForSelector("#explain-list .xp-setup .text-btn", { timeout: 5000 }).catch(() => {});
+      check(await page.isVisible("#explain-list .xp-setup .text-btn"), "no key → the panel offers to add one");
+      await page.click("#explain-list .xp-setup .text-btn");
       await page.fill("#set-key", "sk-test-123");
       await page.click("#set-save");
       await page.waitForSelector("#settings", { state: "hidden" });
-      await selectIn(frame, b.select, b.target);
-      await page.waitForSelector("#explain-bubble:not([hidden])", { timeout: 5000 });
       first = false;
     }
 
-    await page.click("#explain-bubble");
-    await page.waitForSelector("#explain-body strong", { timeout: 10000 }).catch(() => {});
-    const answer = await page.textContent("#explain-body");
-    check(/Stand-in answer/.test(answer || ""), "explanation shows in the card");
+    const last = "#explain-list .xp:last-child";
+    await page.waitForSelector(`${last} .xp-answer strong`, { timeout: 10000 }).catch(() => {});
+    const answer = await page.textContent(last).catch(() => "");
+    check(/Stand-in answer/.test(answer || ""), "explanation shows in the panel");
     check(lastRequest?.auth === "Bearer sk-test-123", "key sent only as the Authorization header");
     check(JSON.stringify(lastRequest?.body || "").includes(picked), "request carries the selected phrase");
-    await page.waitForTimeout(300); /* let the card's fade-in finish */
+    const marked = await page.evaluate(() => {
+      const hl = CSS.highlights.get("booklet-explained");
+      if (hl) return [...hl].map(String).join(" ");
+      return document.querySelector(".epub-host g.booklet-explained") ? "(epub mark)" : "";
+    });
+    check(marked === picked || marked === "(epub mark)", `the explained phrase stays highlighted (${marked || "none"})`);
+
+    /* A follow-up keeps the exchange: the earlier answer goes with the question. */
+    await page.click(`${last} .chip >> text=Simpler`);
+    await page.waitForSelector(`${last} .xp-turn .xp-answer strong`, { timeout: 10000 }).catch(() => {});
+    check(await page.isVisible(`${last} .xp-turn .xp-answer`), "a follow-up answer appears under the first");
+    const msgs = lastRequest?.body?.messages || [];
+    check(msgs.length === 4 && msgs[2].role === "assistant" && /more simply/.test(msgs[3].content), "follow-up sends the earlier answer and the question");
+    await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(shots, `${b.file}-explain.png`) });
+    await page.click("#explain-close");
+    check(!(await page.isVisible("#explain-panel")), "the panel closes");
 
     /* Contents panel */
-    await page.keyboard.press("Escape");
     await page.click("#toc-btn");
     await page.waitForTimeout(300);
     check(await page.isVisible("#toc"), "contents panel opens");
     await page.click("#toc-btn");
 
+    /* Reading options */
+    await page.click("#reading-btn");
+    check(await page.isVisible("#reading-panel"), "reading options open");
+    const size = (await page.textContent("#size-value")).trim();
+    check(/^\d+%$/.test(size), `size shows "${size}"`);
+
     if (b.file === "sample.pdf") {
-      await page.click("#zoom-in");
+      check(await page.getAttribute("#size-fit", "aria-pressed") === "true", "PDF opens fitted to the width");
+      check(!(await page.isVisible("#reading-panel [data-pref=font]")), "PDF hides the font options");
+      await page.click("#size-up");
       await page.waitForTimeout(300);
+      check((await page.textContent("#size-value")).trim() !== size, "zooming in changes the size");
+      await page.click("#size-fit");
+      await page.keyboard.press("Escape");
       const status = await page.textContent("#status");
       check(/^\d+ \/ \d+$/.test(status.trim()), `page status shows "${status.trim()}"`);
       await page.click("#find-btn");
@@ -154,10 +179,49 @@ for (const b of books) {
       await page.keyboard.press("Escape");
     }
 
-    /* Back to the library: the book is listed. */
+    if (b.file === "sample.md") {
+      const width = () => page.evaluate(() => document.querySelector(".md-body").getBoundingClientRect().width);
+      const normal = await width();
+      check(normal <= 17 * 36 + 64 + 1, `Markdown lines stay a readable length (${Math.round(normal)}px)`);
+      await page.click("#reading-panel [data-pref=width] [data-value=narrow]");
+      check(await width() < normal - 50, "a shorter line length narrows the text");
+      await page.click("#reading-panel [data-pref=font] [data-value=sans]");
+      const font = await page.evaluate(() => getComputedStyle(document.querySelector(".md-body")).fontFamily);
+      check(/Segoe UI|system-ui/.test(font), "Sans switches the text face");
+      await page.click("#reading-panel [data-pref=font] [data-value=original]");
+      await page.click("#reading-panel [data-pref=width] [data-value=normal]");
+      await page.keyboard.press("Escape");
+    }
+
+    if (b.file === "sample.epub") {
+      const hostWidth = () => page.evaluate(() => document.querySelector(".epub-host").getBoundingClientRect().width);
+      const normal = await hostWidth();
+      /* one page at this window size: 35em of 16px text plus one gap */
+      check(Math.abs(normal - (35 * 16 + 48)) <= 2, `EPUB lines stay a readable length (${Math.round(normal)}px page)`);
+      await page.click("#reading-panel [data-pref=width] [data-value=wide]");
+      await page.waitForTimeout(400);
+      check(Math.abs((await hostWidth()) - (42 * 16 + 48)) <= 2, "a longer line length widens the page");
+      await page.click("#reading-panel [data-pref=width] [data-value=normal]");
+      /* Changing the layout can swap the chapter's frame, so wait for it. */
+      const align = async () => {
+        const handle = await page.waitForSelector(".epub-host iframe", { timeout: 5000 });
+        const f = await handle.contentFrame();
+        await f.waitForSelector("[data-bk-body]", { timeout: 5000 });
+        return f.evaluate(() => getComputedStyle(document.querySelector("[data-bk-body]")).textAlign);
+      };
+      const before = await align();
+      await page.click("#reading-panel .switch-row");
+      await page.waitForTimeout(400);
+      const after = await align();
+      check(before === "left" && after === "justify", `Justify text switches paragraphs (${before} → ${after})`);
+      await page.click("#reading-panel .switch-row");
+      await page.keyboard.press("Escape");
+    }
+
+    /* Back to the library: the book is the one to continue. */
     await page.click("#back-btn");
-    await page.waitForSelector("#library:not([hidden]) .recent-item", { timeout: 5000 }).catch(() => {});
-    check(await page.isVisible(".recent-item"), "library lists the book");
+    await page.waitForSelector("#current:not([hidden]) .hero-title", { timeout: 5000 }).catch(() => {});
+    check(await page.isVisible("#current .hero-title"), "library shows the book to continue");
     await page.screenshot({ path: path.join(shots, `${b.file}-library.png`) });
 
     check(errors.length === 0, "no page errors" + (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));
@@ -174,15 +238,51 @@ console.log("\nrestart");
 {
   const { app, page, errors } = await launch(null);
   try {
-    await page.waitForSelector(".recent-item", { timeout: 10000 });
-    const count = await page.locator(".recent-item").count();
+    await page.waitForSelector("#current .hero-title", { timeout: 10000 });
+    const count = 1 + await page.locator("#shelf-list .book").count();
     check(count === 3, `library remembers ${count} books`);
-    await page.click(".recent-item >> nth=0");
+    check(await page.locator(".cover img").count() >= 1, "covers are drawn from the books");
+    await page.click("#current .primary");
     await page.waitForSelector("#reader:not([hidden])", { timeout: 10000 });
     check(true, "reopens a book from the library");
+    await page.click("#explain-btn");
+    await page.waitForTimeout(500);
+    check(await page.locator("#explain-list .xp").count() >= 1, "earlier explanations are still there");
     check(errors.length === 0, "no page errors" + (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));
   } catch (e) {
     check(false, `crashed: ${e.message}`);
+    await page.screenshot({ path: path.join(shots, "restart-failure.png") }).catch(() => {});
+  } finally {
+    await app.close();
+  }
+}
+
+/* A book that moved: the library says so and offers to find it. */
+console.log("\nmoved file");
+{
+  const file = path.join(userData, "Moved Notes.md");
+  await writeFile(file, "# Moved notes\n\nA short book that is about to move.\n");
+  let { app, page, errors } = await launch(file);
+  await page.waitForSelector(".md-body p", { timeout: 20000 }).catch(() => {});
+  await app.close();
+  await rm(file);
+  ({ app, page, errors } = await launch(null));
+  try {
+    await page.waitForSelector("#current .hero-title", { timeout: 10000 });
+    check(await page.isVisible("#current .missing-note"), "the missing book is marked");
+    await page.click("#current .cover");
+    await page.waitForSelector("#notice:not([hidden])", { timeout: 5000 }).catch(() => {});
+    const text = await page.textContent("#notice-text").catch(() => "");
+    check(/Can't find .Moved Notes\.md/.test(text) && !/ENOENT/.test(text), `plain message: "${text}"`);
+    check(await page.isVisible("#notice-locate"), "offers to find the file");
+    await page.screenshot({ path: path.join(shots, "moved-file.png") });
+    await page.click("#notice-forget");
+    await page.waitForTimeout(300);
+    check(!(await page.isVisible("#current .missing-note")), "Remove from list drops it");
+    check(errors.length === 0, "no page errors" + (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));
+  } catch (e) {
+    check(false, `crashed: ${e.message}`);
+    await page.screenshot({ path: path.join(shots, "moved-file-failure.png") }).catch(() => {});
   } finally {
     await app.close();
   }
@@ -190,7 +290,8 @@ console.log("\nrestart");
 
 /* A book whose cover is narrower than its pages: fit-to-width must fit the
    pages. It used to fit the cover, and every page after it spilled about
-   three times past the window. */
+   three times past the window. Fitting also stops at 130%, so a wide window
+   doesn't blow the text up. */
 console.log("\nnarrow cover");
 {
   const file = path.join(userData, "narrow-cover.pdf");
@@ -208,8 +309,9 @@ console.log("\nnarrow cover");
       const inside = document.querySelectorAll(".pdf-scroller .page")[1];
       return { client: sc.clientWidth, scroll: sc.scrollWidth, inside: Math.round(inside.getBoundingClientRect().width) };
     });
+    const expect = Math.min(m.client, 600 * (96 / 72) * 1.3);
     check(m.scroll <= m.client + 1, `no sideways scrolling (${m.scroll}px of content in ${m.client}px)`);
-    check(m.inside >= m.client * 0.9 && m.inside <= m.client + 1, `inside pages fit the width (${m.inside}px in ${m.client}px)`);
+    check(Math.abs(m.inside - expect) <= 2, `inside pages fit the width, up to 130% (${m.inside}px, expected ${Math.round(expect)}px)`);
     check(errors.length === 0, "no page errors" + (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));
   } catch (e) {
     check(false, `crashed: ${e.message}`);

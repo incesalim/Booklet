@@ -1,7 +1,7 @@
 {
   "name": "booklet",
   "productName": "Booklet",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A quiet desktop reader for PDF, EPUB and Markdown books, with select-to-explain.",
   "license": "MIT",
   "author": "incesalim",

@@ -13,28 +13,38 @@
 
   <!-- Library: the start screen -->
   <section id="library" class="screen">
-    <div class="library-inner">
-      <header class="brand">
+    <header class="lib-bar">
+      <div class="brand">
         <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M6 6.5C6 5.1 7.1 4 8.5 4H25v20H8.5A2.5 2.5 0 0 0 6 26.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-          <path d="M6 26.5A2.5 2.5 0 0 0 8.5 29H25v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-          <path d="M11 10h9M11 14h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M6 6.5C6 5.1 7.1 4 8.5 4H25v20H8.5A2.5 2.5 0 0 0 6 26.5z"/>
+          <path d="M6 26.5A2.5 2.5 0 0 0 8.5 29H25v-5"/>
+          <path d="M11 10h9M11 14h6"/>
         </svg>
-        <h1>Booklet</h1>
-      </header>
+        <span>Booklet</span>
+      </div>
+      <div class="lib-actions">
+        <button id="open-btn" class="text-btn" type="button" hidden>Open a book…</button>
+        <button id="library-settings" class="icon-btn" type="button" title="Settings (Ctrl+,)" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+      </div>
+    </header>
 
-      <button id="open-btn" class="primary" type="button">Open a book…</button>
-      <p class="hint">or drop a PDF, EPUB or Markdown file anywhere</p>
-      <p id="error" class="error" role="alert" hidden></p>
+    <div class="lib-main">
+      <section id="welcome" hidden>
+        <h1>Read PDF, EPUB and Markdown books</h1>
+        <p>Select any word or phrase while you read, and Booklet explains what it means in that passage.</p>
+        <button id="welcome-open" class="primary" type="button">Open a book…</button>
+        <p class="hint">or drop a file anywhere in this window</p>
+      </section>
 
-      <section id="recent" hidden>
-        <h2>Continue reading</h2>
-        <ul id="recent-list"></ul>
+      <section id="current" hidden></section>
+
+      <section id="shelf" hidden>
+        <h2>Recent</h2>
+        <ul id="shelf-list"></ul>
       </section>
     </div>
-    <button id="library-settings" class="icon-btn corner" type="button" title="Settings (Ctrl+,)" aria-label="Settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
-    </button>
   </section>
 
   <!-- Reader -->
@@ -51,17 +61,14 @@
       <div id="book-title" class="tb-title"></div>
       <div class="tb-group">
         <span id="status" class="tb-status"></span>
-        <button id="zoom-out" class="icon-btn" type="button" title="Smaller (Ctrl+−)" aria-label="Smaller">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
-        </button>
-        <button id="zoom-in" class="icon-btn" type="button" title="Larger (Ctrl+=)" aria-label="Larger">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
         <button id="find-btn" class="icon-btn" type="button" title="Find (Ctrl+F)" aria-label="Find">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
         </button>
-        <button id="settings-btn" class="icon-btn" type="button" title="Settings (Ctrl+,)" aria-label="Settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <button id="reading-btn" class="icon-btn text-glyph" type="button" title="Reading options (Ctrl+Shift+A)" aria-label="Reading options" aria-haspopup="dialog" aria-expanded="false">
+          <span aria-hidden="true">A<small>a</small></span>
+        </button>
+        <button id="explain-btn" class="icon-btn" type="button" title="Explanations (Ctrl+E)" aria-label="Explanations" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>
         </button>
       </div>
     </header>
@@ -80,39 +87,119 @@
       </button>
     </div>
 
+    <div id="reading-panel" class="popover" role="dialog" aria-label="Reading options" hidden>
+      <div class="opt-row">
+        <span class="opt-label" id="size-label">Text size</span>
+        <div class="stepper" role="group" aria-labelledby="size-label">
+          <button id="size-down" class="step" type="button" title="Smaller (Ctrl+−)" aria-label="Smaller"><span class="glyph-sm">A</span></button>
+          <output id="size-value">100%</output>
+          <button id="size-up" class="step" type="button" title="Larger (Ctrl+=)" aria-label="Larger"><span class="glyph-lg">A</span></button>
+        </div>
+        <button id="size-fit" class="seg-btn fit-btn" type="button" title="Fit the page to the window (Ctrl+0)" aria-pressed="false">Fit width</button>
+      </div>
+      <div class="opt-row">
+        <span class="opt-label" id="theme-label">Theme</span>
+        <div class="swatches" role="radiogroup" aria-labelledby="theme-label">
+          <button class="swatch" data-theme="system" type="button" role="radio" title="Follow system" aria-label="Follow system"><span><span class="sw-l">A</span><span class="sw-d">a</span></span></button>
+          <button class="swatch" data-theme="light" type="button" role="radio" title="Light" aria-label="Light"><span>Aa</span></button>
+          <button class="swatch" data-theme="sepia" type="button" role="radio" title="Sepia" aria-label="Sepia"><span>Aa</span></button>
+          <button class="swatch" data-theme="dark" type="button" role="radio" title="Dark" aria-label="Dark"><span>Aa</span></button>
+        </div>
+      </div>
+      <div class="reflow-only">
+        <div class="opt-row">
+          <span class="opt-label" id="font-label">Font</span>
+          <div class="seg" data-pref="font" role="radiogroup" aria-labelledby="font-label">
+            <button class="seg-btn" data-value="original" type="button" role="radio" title="The book's own fonts">Original</button>
+            <button class="seg-btn f-serif" data-value="serif" type="button" role="radio">Serif</button>
+            <button class="seg-btn f-sans" data-value="sans" type="button" role="radio">Sans</button>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span class="opt-label" id="spacing-label">Line spacing</span>
+          <div class="seg" data-pref="spacing" role="radiogroup" aria-labelledby="spacing-label">
+            <button class="seg-btn" data-value="compact" type="button" role="radio">Tight</button>
+            <button class="seg-btn" data-value="normal" type="button" role="radio">Normal</button>
+            <button class="seg-btn" data-value="relaxed" type="button" role="radio">Loose</button>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span class="opt-label" id="width-label">Line length</span>
+          <div class="seg" data-pref="width" role="radiogroup" aria-labelledby="width-label">
+            <button class="seg-btn" data-value="narrow" type="button" role="radio">Short</button>
+            <button class="seg-btn" data-value="normal" type="button" role="radio">Medium</button>
+            <button class="seg-btn" data-value="wide" type="button" role="radio">Long</button>
+          </div>
+        </div>
+        <label class="opt-row switch-row">
+          <span class="opt-label">Justify text</span>
+          <input id="opt-justify" class="switch" type="checkbox" role="switch">
+        </label>
+      </div>
+      <p class="opt-note pdf-only">PDF pages keep their own fonts and layout.</p>
+      <div class="popover-foot">
+        <button id="reading-settings" class="link-btn" type="button">All settings…</button>
+      </div>
+    </div>
+
     <div id="stage">
       <nav id="toc" hidden aria-label="Contents">
-        <div class="toc-head">Contents</div>
+        <div class="panel-head"><h2>Contents</h2></div>
         <ol id="toc-list"></ol>
       </nav>
-      <div id="view"></div>
-      <button id="prev-page" class="page-turn left" type="button" aria-label="Previous page" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-      </button>
-      <button id="next-page" class="page-turn right" type="button" aria-label="Next page" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-      </button>
+      <div id="view-wrap">
+        <div id="view"></div>
+        <button id="prev-page" class="page-turn left" type="button" aria-label="Previous page" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button id="next-page" class="page-turn right" type="button" aria-label="Next page" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <aside id="explain-panel" aria-label="Explanations" hidden>
+        <div class="panel-head">
+          <h2>Explain</h2>
+          <button id="explain-close" class="icon-btn small" type="button" title="Close (Esc)" aria-label="Close explanations">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div id="explain-scroll">
+          <div id="explain-empty">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z"/></svg>
+            <p>Select a word or phrase in the book, then choose <strong>Explain</strong>.</p>
+            <p id="explain-setup" class="muted" hidden>Explain sends the phrase and its paragraph to an AI model you choose. It needs an API key first; OpenRouter has free models.</p>
+            <button id="explain-setup-btn" class="text-btn" type="button" hidden>Add an API key</button>
+          </div>
+          <div id="explain-list"></div>
+        </div>
+        <form id="explain-ask" autocomplete="off" hidden>
+          <input id="explain-input" type="text" spellcheck="false" placeholder="Ask a follow-up…" aria-label="Ask a follow-up question">
+          <button id="explain-send" class="icon-btn" type="submit" title="Ask (Enter)" aria-label="Ask">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          </button>
+        </form>
+      </aside>
     </div>
   </section>
 
-  <!-- Explain -->
+  <!-- The Explain button that appears over a selection -->
   <button id="explain-bubble" type="button" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>
     Explain
   </button>
-  <aside id="explain-card" role="dialog" aria-label="Explanation" hidden>
-    <header>
-      <span id="explain-phrase"></span>
-      <button id="explain-close" class="icon-btn small" type="button" title="Close (Esc)" aria-label="Close">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </header>
-    <div id="explain-body"></div>
-    <footer>
-      <span id="explain-model"></span>
-      <button id="explain-copy" class="text-btn" type="button" hidden>Copy</button>
-    </footer>
-  </aside>
+
+  <!-- Problems opening a book -->
+  <div id="notice" class="notice" role="alert" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>
+    <p id="notice-text"></p>
+    <div class="notice-actions">
+      <button id="notice-locate" class="text-btn" type="button" hidden>Find it…</button>
+      <button id="notice-forget" class="text-btn" type="button" hidden>Remove from list</button>
+    </div>
+    <button id="notice-close" class="icon-btn small" type="button" aria-label="Dismiss">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
 
   <!-- Settings -->
   <dialog id="settings">
@@ -120,7 +207,7 @@
       <h2>Settings</h2>
 
       <fieldset>
-        <legend>Reading</legend>
+        <legend>Appearance</legend>
         <label class="row">
           <span>Theme</span>
           <select id="set-theme">
@@ -130,6 +217,7 @@
             <option value="dark">Dark</option>
           </select>
         </label>
+        <p class="note">Fonts, spacing and line length are under <strong>Aa</strong> while you read.</p>
       </fieldset>
 
       <fieldset>
@@ -147,10 +235,6 @@
         </label>
         <p id="key-note" class="note"></p>
         <label class="row">
-          <span>Model</span>
-          <input id="set-model" type="text" spellcheck="false">
-        </label>
-        <label class="row">
           <span>Answer in</span>
           <input id="set-lang" type="text" list="lang-options" spellcheck="false" placeholder="Same language as the book">
           <datalist id="lang-options">
@@ -161,6 +245,14 @@
             <option value="Español"></option>
           </datalist>
         </label>
+        <details id="advanced">
+          <summary>Advanced</summary>
+          <label class="row">
+            <span>Model</span>
+            <input id="set-model" type="text" spellcheck="false">
+          </label>
+          <p class="note">Leave empty for the provider's default. Any model id the provider accepts works.</p>
+        </details>
         <div class="test-line">
           <button id="set-test" class="text-btn" type="button">Test key</button>
           <span id="set-test-status" role="status"></span>

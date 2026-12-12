@@ -26,23 +26,34 @@ click *More info → Run anyway*.
 
 - Open a book with **Open a book…** (`Ctrl+O`), by dropping a file on the window, or by
   double-clicking a book once Booklet is the app for that file type.
-- The start screen lists recent books with how far you got; **every book reopens where you
-  left off** (page, zoom and font size included).
-- **PDF**: continuous pages, fits the window width, crisp text you can select and search.
+- The start screen shows the book you were reading with its cover and how far you got, and
+  your other recent books below it. **Every book reopens where you left off** (page, zoom
+  and reading options included). If a book has moved, its card says so: *Find it…* points
+  Booklet at the new place, *Remove from list* forgets it.
+- **PDF**: continuous pages that fit the window width (up to 130%, so a wide window doesn't
+  blow the text up), crisp text you can select and search.
 - **EPUB**: paginated, one or two pages depending on window width; turn pages with `←` `→`,
   `Space`, `PgUp`/`PgDn` or the side arrows.
 - **Markdown**: a typeset page with highlighted code blocks.
 - **Contents** (`Ctrl+T`): PDF outline, EPUB table of contents, Markdown headings.
 - **Find** (`Ctrl+F`): `Enter` / `Shift+Enter` for next / previous.
-- **Text size**: `Ctrl+=` / `Ctrl+−` / `Ctrl+0`, or `Ctrl` + mouse wheel.
-- **Themes**: Light, Sepia, Dark, or follow the system.
-- `Esc` closes whatever is on top: the explanation, find, contents, then the book.
+- **Reading options** (the **Aa** button, `Ctrl+Shift+A`): text size, theme (Light, Sepia,
+  Dark or follow the system) and, for EPUB and Markdown, font, line spacing, line length and
+  justified text. Lines stay a comfortable length however wide the window is.
+- **Text size** also works with `Ctrl+=` / `Ctrl+−` / `Ctrl+0`, or `Ctrl` + mouse wheel.
+- `Esc` closes whatever is on top: reading options, find, the Explain panel, contents, then
+  the book.
 
 ## Select-to-explain
 
 1. Select a word or phrase (double-click a word, or drag across a phrase).
 2. Click the **Explain** bubble.
-3. A card explains it in context — meaning here, idiom origin, usage — with a Copy button.
+3. The **Explain panel** opens beside the book and explains it in context — meaning here,
+   idiom origin, usage. The phrase stays highlighted on the page.
+4. Ask for it **Simpler** or in **More detail**, or type your own follow-up question.
+
+Each book keeps its explanations: reopen the panel (`Ctrl+E`) to read earlier ones, click a
+phrase to jump back to it in the book, or remove ones you no longer need.
 
 Set it up in **Settings** (`Ctrl+,`):
 
@@ -55,8 +66,8 @@ Set it up in **Settings** (`Ctrl+,`):
 
 **Test key** makes a tiny request so you know it works before saving.
 
-**What's sent:** only the selected text, its surrounding paragraph and the book's title, to
-the provider you chose. Explanations are the *only* network traffic Booklet makes.
+**What's sent:** only the selected text, its surrounding paragraph and the book's title (plus
+the earlier answers when you ask a follow-up), to the provider you chose. Explanations are the *only* network traffic Booklet makes.
 
 ## Privacy & security
 
@@ -83,7 +94,7 @@ npm start
 | Command | What it does |
 |---|---|
 | `npm start` | Build the page and run the app |
-| `npm test` | End-to-end test: opens each sample book, explains a phrase (against a local stand-in API), checks the library. Needs Playwright (`npm i --no-save playwright`); on a headless Linux box run `xvfb-run -a npm test`. |
+| `npm test` | End-to-end test: opens each sample book, explains a phrase and asks a follow-up (against a local stand-in API), tries the reading options, and checks the library, covers and a moved file. Needs Playwright (`npm i --no-save playwright`); on a headless Linux box run `xvfb-run -a npm test`. |
 | `npm run dist` | Package for the current OS into `release/` |
 | `npm run dist:win` | Package for Windows (run on Windows, or let GitHub Actions do it) |
 
@@ -94,8 +105,8 @@ npm start
 | `electron/main.js` | Window, menus, files, library, settings, single-instance "Open with" |
 | `electron/explain.js` | The explanation request (OpenRouter / z.ai, OpenAI-style API) |
 | `electron/preload.cjs` | The small bridge the page is allowed to use |
-| `src/app.js` | Library screen, reader shell, find, contents, settings dialog, keyboard |
-| `src/explain.js` | Explain bubble and card |
+| `src/app.js` | Library screen, reader shell, reading options, find, contents, settings dialog, keyboard |
+| `src/explain.js` | Explain bubble and side panel |
 | `src/readers/` | `pdf.js` (pdf.js viewer), `epub.js` (epub.js), `markdown.js` (marked + DOMPurify + highlight.js) |
 | `src/styles.css` | All styling; themes are CSS variables |
 | `scripts/build.mjs` | Bundles `src/` into `dist/` with esbuild |
