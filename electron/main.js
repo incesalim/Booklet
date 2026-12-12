@@ -86,7 +86,20 @@ async function writeJson(name, data) {
   await mkdir(app.getPath("userData"), { recursive: true });
   const tmp = userFile(name + ".tmp");
   await writeFile(tmp, JSON.stringify(data, null, 2));
-  await rename(tmp, userFile(name));
+  await renameRetrying(tmp, userFile(name));
+}
+
+/* Windows refuses a rename for a moment while something else has the file
+   open, a virus scanner most often. Try again briefly before giving up. */
+async function renameRetrying(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await rename(from, to);
+    } catch (e) {
+      if (attempt >= 6 || !["EPERM", "EACCES", "EBUSY"].includes(e.code)) throw e;
+      await new Promise((r) => setTimeout(r, 25 * 2 ** attempt)); /* 25 ms … 0.8 s */
+    }
+  }
 }
 
 /* Library and settings updates are read-modify-write; run them one at a time. */
@@ -461,9 +474,11 @@ function savedBounds() {
 function saveBounds() {
   try {
     mkdirSync(app.getPath("userData"), { recursive: true });
+    const text = JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() });
     const tmp = userFile("window.json.tmp");
-    writeFileSync(tmp, JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() }));
-    renameSync(tmp, userFile("window.json"));
+    writeFileSync(tmp, text);
+    /* No time to retry on the way out: if Windows holds the old file, write it in place. */
+    try { renameSync(tmp, userFile("window.json")); } catch { writeFileSync(userFile("window.json"), text); }
   } catch {}
 }
 

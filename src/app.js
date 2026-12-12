@@ -569,6 +569,12 @@ function openReading() {
 
 function closeReading() {
   if (readingPanel.hidden) return;
+  /* Hand the keyboard back to the book: a switch left focused in the hidden
+     panel would keep page-turn keys and shortcuts from reaching the reader. */
+  if (readingPanel.contains(document.activeElement)) {
+    document.activeElement.blur();
+    current?.reader.focus();
+  }
   readingPanel.hidden = true;
   readingBtn.classList.remove("active");
   readingBtn.setAttribute("aria-expanded", "false");
@@ -713,7 +719,8 @@ dlg.addEventListener("cancel", () => { dlg.returnValue = "cancel"; });
 
 function handleKey(e) {
   if (dlg.open) return;
-  const typing = e.target instanceof HTMLElement && e.target.matches("input, textarea, select");
+  /* Only text entry counts as typing; a focused switch or checkbox doesn't. */
+  const typing = e.target instanceof HTMLElement && e.target.matches("input:not([type=checkbox]):not([type=radio]), textarea, select");
   const mod = e.ctrlKey || e.metaKey;
 
   if (e.key === "Escape") {

@@ -9,7 +9,7 @@ settings.
 
 ## Install
 
-**Windows** — download from the [Releases](https://github.com/incesalim/booklet/releases) page:
+**Windows** — download from the [Releases](https://github.com/incesalim/Booklet/releases) page:
 
 - `Booklet Setup x.y.z.exe` — a normal installer (per-user, no admin needed). It registers
   Booklet for `.pdf`, `.epub` and `.md`, so *Open with → Booklet* works.
