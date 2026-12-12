@@ -1,127 +1,157 @@
-# Booklet
+<p align="center"><img src="build/icon.png" width="112" alt="Booklet icon: an open book, one page white and one yellow"></p>
 
-A quiet desktop reader for **PDF, EPUB and Markdown** books — with **select-to-explain**:
-highlight any word or phrase and an AI model explains what it means *in that passage*.
+<h1 align="center">Booklet</h1>
 
-Booklet is its own app. It doesn't open in your browser and doesn't need Chrome or Edge
-installed: it ships with its own rendering engine (Electron), its own window and its own
-settings.
+<p align="center">A calm desktop reader for PDF, EPUB and Markdown that explains what you highlight.</p>
 
-## Install
+Select a word or a phrase and Booklet asks an AI model what it means *in that passage*: the
+archaic word, the idiom, the name dropped without introduction. The answer appears beside
+the page, and you can ask for it simpler, in more detail, or follow up in your own words.
 
-**Windows** — download from the [Releases](https://github.com/incesalim/Booklet/releases) page:
+You bring your own API key (OpenRouter has free models). Nothing but the passage you asked
+about ever leaves your computer.
 
-- `Booklet Setup x.y.z.exe` — a normal installer (per-user, no admin needed). It registers
-  Booklet for `.pdf`, `.epub` and `.md`, so *Open with → Booklet* works.
-- `Booklet-x.y.z-portable.exe` — one file, nothing installed. Run it from anywhere.
+## Download
 
-Every push also builds these on GitHub Actions: open the *Actions* tab → the latest *Build*
-run → *Artifacts*. A Linux `.AppImage` is built the same way; for macOS, run `npm run dist`
-on a Mac.
-
-Unsigned builds make Windows SmartScreen say "Windows protected your PC" the first time —
-click *More info → Run anyway*.
-
-## Reading
-
-- Open a book with **Open a book…** (`Ctrl+O`), by dropping a file on the window, or by
-  double-clicking a book once Booklet is the app for that file type.
-- The start screen shows the book you were reading with its cover and how far you got, and
-  your other recent books below it. **Every book reopens where you left off** (page, zoom
-  and reading options included). If a book has moved, its card says so: *Find it…* points
-  Booklet at the new place, *Remove from list* forgets it.
-- **PDF**: continuous pages that fit the window width (up to 130%, so a wide window doesn't
-  blow the text up), crisp text you can select and search.
-- **EPUB**: paginated, one or two pages depending on window width; turn pages with `←` `→`,
-  `Space`, `PgUp`/`PgDn` or the side arrows.
-- **Markdown**: a typeset page with highlighted code blocks.
-- **Contents** (`Ctrl+T`): PDF outline, EPUB table of contents, Markdown headings.
-- **Find** (`Ctrl+F`): `Enter` / `Shift+Enter` for next / previous.
-- **Go to page** (`Ctrl+G`, or click the page counter): type a page and press `Enter`. PDFs
-  take the printed page too (`xii`, or `50` when page 50 is the PDF's 64th) and the counter
-  shows it, as in `50 (64 / 400)`. EPUBs use the publisher's page numbers when the book has
-  them; other EPUBs and Markdown go to a percentage.
-- **Reading options** (the **Aa** button, `Ctrl+Shift+A`): text size, theme (Light, Sepia,
-  Dark or follow the system) and, for EPUB and Markdown, font, line spacing, line length and
-  justified text. Lines stay a comfortable length however wide the window is.
-- **Text size** also works with `Ctrl+=` / `Ctrl+−` / `Ctrl+0`, or `Ctrl` + mouse wheel.
-- `Esc` closes whatever is on top: reading options, find, the Explain panel, contents, then
-  the book.
-- The window first opens page-shaped: narrow and nearly as tall as the screen. After that it
-  reopens at whatever size and place you left it.
-
-## Select-to-explain
-
-1. Select a word or phrase (double-click a word, or drag across a phrase).
-2. Click the **Explain** bubble.
-3. The **Explain panel** opens beside the book and explains it in context — meaning here,
-   idiom origin, usage. The phrase stays highlighted on the page.
-4. Ask for it **Simpler** or in **More detail**, or type your own follow-up question.
-
-Each book keeps its explanations: reopen the panel (`Ctrl+E`) to read earlier ones, click a
-phrase to jump back to it in the book, or remove ones you no longer need.
-
-Set it up in **Settings** (`Ctrl+,`):
+From the [Releases](https://github.com/incesalim/Booklet/releases) page:
 
 | | |
 |---|---|
-| **Provider** | OpenRouter (many models, some free) or z.ai |
-| **API key** | Stored on this computer, encrypted with the operating system's keychain (Windows DPAPI / macOS Keychain / Linux libsecret). It never reaches the reading page. |
-| **Model** | Any model id the provider accepts. Default: `openai/gpt-oss-120b` on OpenRouter (fractions of a cent per explanation), `glm-5.3-flash` on z.ai. |
-| **Answer in** | Empty = the book's language, or name one (English, Türkçe, …). |
+| **Windows installer** | `Booklet Setup x.y.z.exe`. Installs for you only, no admin rights needed, and offers Booklet in *Open with* for `.pdf`, `.epub` and `.md` files. |
+| **Windows portable** | `Booklet-x.y.z-portable.exe`. One file, nothing installed; run it from anywhere. |
+| **Linux** | `Booklet-x.y.z.AppImage`. Make it executable and run it. |
+| **macOS** | No download yet: build it on a Mac with `npm run dist` (see [Development](#development)). |
 
-**Test key** makes a tiny request so you know it works before saving.
+The builds aren't code-signed, so the first time you run one, Windows SmartScreen says
+"Windows protected your PC". Choose *More info → Run anyway*.
 
-**What's sent:** only the selected text, its surrounding paragraph and the book's title (plus
-the earlier answers when you ask a follow-up), to the provider you chose. Explanations are the *only* network traffic Booklet makes.
+## Reading
 
-## Privacy & security
+- **Open a book** with *Open a book…* (`Ctrl+O`), by dropping a file on the window, or by
+  double-clicking it once Booklet is the app for that file type.
+- **PDF**: continuous pages fitted to the window's width (up to 130%, so a wide window
+  doesn't blow the text up), with text you can select and search.
+- **EPUB**: real pages, one or two side by side depending on the window. Turn them with the
+  arrow keys, `Space`, `PgUp`/`PgDn` or the arrows at the sides.
+- **Markdown**: a typeset page, code blocks highlighted.
+- **Reading options** (the **Aa** button): text size, and Light, Sepia or Dark (or follow
+  the system). For EPUB and Markdown also the font, line spacing, line length and justified
+  text. Lines stay a comfortable length however wide the window is.
+- **Go to page** (click the page counter, or `Ctrl+G`). In a PDF you can type the page
+  number printed in the book: if page 50 is the file's 64th page, `50` takes you there and
+  the counter reads `50 (64 / 400)`; roman numerals like `xii` work too. EPUBs use the
+  publisher's page numbers when the book has them; other EPUBs and Markdown take a
+  percentage.
+- **Contents** (`Ctrl+T`): the PDF's outline, the EPUB's table of contents, or the Markdown
+  headings. **Find** (`Ctrl+F`) searches the whole book.
 
-- The reading page runs sandboxed with no Node.js access and a Content-Security-Policy that
-  blocks all network requests. Explanation requests are made by the app's main process.
-- EPUB content renders in a script-less iframe; PDF rendering has `eval` and PDF JavaScript
-  disabled.
-- The page can only read files you picked, dropped or opened from the OS — not arbitrary paths.
-- Settings and the reading library live in the app's own data folder
+## Explain what you select
+
+1. Select a word or phrase: double-click a word, or drag across a phrase.
+2. Click the **Explain** bubble that appears.
+3. The answer opens in a panel beside the book, and the phrase stays highlighted on the page.
+4. Ask for it **Simpler** or with **More detail**, or type a follow-up question.
+
+Each book keeps its explanations. Reopen the panel (`Ctrl+E`) to read earlier ones, click a
+phrase to jump back to it, or remove the ones you no longer need.
+
+### Setting it up
+
+Open **Settings** (`Ctrl+,`):
+
+| | |
+|---|---|
+| **Provider** | [OpenRouter](https://openrouter.ai) (many models, some free) or [z.ai](https://z.ai). |
+| **API key** | Kept on this computer, encrypted by the operating system (Windows DPAPI, macOS Keychain, Linux libsecret). The reading page never sees it. |
+| **Model** | Any model the provider offers. Defaults: `openai/gpt-oss-120b` on OpenRouter (a fraction of a cent per explanation), `glm-5.3-flash` on z.ai. |
+| **Answer in** | Leave it empty to get answers in the book's language, or name one: English, Türkçe, … |
+
+**Test key** sends a tiny request so you know the key works before you save it.
+
+**What's sent:** the phrase you selected, the paragraph around it and the book's title (with
+the earlier answers when you ask a follow-up), to the provider you chose. That is the only
+network traffic Booklet makes.
+
+## Your library
+
+- The start screen shows the book you're reading, with its cover and how far you've got,
+  and your other recent books below.
+- **Every book reopens where you left off**: page, zoom and reading options included.
+- If a book has been moved or renamed, its card says so. *Find it…* points Booklet at the
+  new place; *Remove from list* forgets it.
+- The window first opens page-shaped, narrow and nearly as tall as the screen. After that it
+  reopens at the size and place you left it.
+
+## Keyboard
+
+| Keys | Does |
+|---|---|
+| `Ctrl+O` | Open a book |
+| `Ctrl+W` / `Esc` | Back to the library (`Esc` first closes whatever is open on top) |
+| `←` `→` `Space` `PgUp` `PgDn` | Turn the page (EPUB); `PgUp`/`PgDn` and `←` `→` move by page in a PDF |
+| `Ctrl+G` | Go to page |
+| `Ctrl+F` | Find; `Enter` / `Shift+Enter` for next / previous |
+| `Ctrl+T` | Contents |
+| `Ctrl+E` | Explanations panel |
+| `Ctrl+Shift+A` | Reading options |
+| `Ctrl+=` `Ctrl+-` `Ctrl+0`, `Ctrl` + wheel | Bigger, smaller, back to the default size (fit to width for a PDF) |
+| `Ctrl+,` | Settings |
+| `F11` | Full screen |
+
+On a Mac, use `Cmd` for `Ctrl`.
+
+## Privacy and security
+
+- The reading page runs in a sandbox with no access to Node.js, and its
+  Content-Security-Policy blocks every network request. Explanations are requested by the
+  app's main process, which is the only part that talks to the network.
+- EPUB chapters render in an iframe with scripts turned off; PDFs render with `eval` and PDF
+  JavaScript disabled.
+- The page can open only files you picked, dropped or opened from the system, never an
+  arbitrary path.
+- Settings, the library and explanations live in the app's own data folder
   (`%APPDATA%\Booklet` on Windows).
 
 ## Development
 
-Requires Node.js 20+.
+Booklet is an [Electron](https://www.electronjs.org) app built with plain JavaScript, using
+[pdf.js](https://mozilla.github.io/pdf.js/), [epub.js](https://github.com/futurepress/epub.js),
+[marked](https://marked.js.org), [DOMPurify](https://github.com/cure53/DOMPurify) and
+[highlight.js](https://highlightjs.org). You need Node.js 20 or later.
 
 ```bash
 npm install
-```
-
-```bash
 npm start
 ```
 
 | Command | What it does |
 |---|---|
 | `npm start` | Build the page and run the app |
-| `npm test` | End-to-end test: opens each sample book, explains a phrase and asks a follow-up (against a local stand-in API), tries the reading options, and checks the library, covers and a moved file. Needs Playwright (`npm i --no-save playwright`); on a headless Linux box run `xvfb-run -a npm test`. |
-| `npm run dist` | Package for the current OS into `release/` |
-| `npm run dist:win` | Package for Windows (run on Windows, or let GitHub Actions do it) |
-| `node scripts/make-icons.mjs` | Redraw the app and file-type icons into `build/` (commit the result) |
+| `npm test` | End-to-end test of the real app: opens each sample book, explains a phrase and asks a follow-up (against a local stand-in API), tries the reading options and go to page, and checks the library, covers and a moved file. Needs Playwright (`npm i --no-save playwright`); on Linux without a display run `xvfb-run -a npm test`. |
+| `npm run dist` | Package for the current system into `release/` |
+| `npm run dist:win` | Package for Windows |
+| `node scripts/make-icons.mjs` | Redraw the app and file-type icons into `build/` |
+
+Every push builds Windows and Linux packages on GitHub Actions (the run's *Artifacts*), and
+pushing a tag like `v2.2.0` publishes them as a release.
 
 ### Layout
 
-| Path | What |
+| Path | What's there |
 |---|---|
-| `electron/main.js` | Window, menus, files, library, settings, single-instance "Open with" |
-| `electron/explain.js` | The explanation request (OpenRouter / z.ai, OpenAI-style API) |
+| `electron/main.js` | Window, menus, files, library, settings, *Open with* |
+| `electron/explain.js` | The explanation request (OpenRouter or z.ai, OpenAI-style API) |
 | `electron/preload.cjs` | The small bridge the page is allowed to use |
-| `src/app.js` | Library screen, reader shell, reading options, find, contents, settings dialog, keyboard |
-| `src/explain.js` | Explain bubble and side panel |
-| `src/readers/` | `pdf.js` (pdf.js viewer), `epub.js` (epub.js), `markdown.js` (marked + DOMPurify + highlight.js) |
-| `src/styles.css` | All styling; themes are CSS variables |
+| `src/app.js` | Library, reader, reading options, find, go to page, contents, settings, keyboard |
+| `src/explain.js` | The Explain bubble and side panel |
+| `src/readers/` | `pdf.js`, `epub.js` and `markdown.js`: one reader per format |
+| `src/styles.css` | All the styling; themes are CSS variables |
 | `scripts/build.mjs` | Bundles `src/` into `dist/` with esbuild |
 | `scripts/smoke-test.mjs` | The end-to-end test |
-| `scripts/make-icons.mjs` | Draws the icons: an open book in two shapes, a white page and a yellow one |
+| `scripts/make-icons.mjs` | Draws the icons |
 | `samples/` | Small sample books |
-| `build/` | App and file-type icons (made by `scripts/make-icons.mjs`; `icon.svg` is the app icon's drawing) |
+| `build/` | App and file-type icons (`icon.svg` is the app icon's drawing) |
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
