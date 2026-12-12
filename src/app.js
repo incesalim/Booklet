@@ -63,8 +63,13 @@ function saveSettingsQuietly(patch) {
 
 /* A book without a title in its metadata is named after its file. Files are
    often called "Author - Title (Publisher, 2001).pdf": read that shape. */
-/* Metadata authors are often scanner or tool leftovers ("MR2", "user1"). */
+/* Metadata is often a tool's leftovers: authors like "MR2", titles like
+   "untitled" or "Microsoft Word - draft.doc". The file name wins then. */
 const junkAuthor = (a) => !a || a.trim().length < 3 || /\d/.test(a);
+const junkTitle = (t) => !t || !t.trim()
+  || /^(untitled|unknown|no title|title|document\s*\d*)$/i.test(t.trim())
+  || /^microsoft (word|powerpoint|excel)\b/i.test(t)
+  || /\.(docx?|pdf|rtf|odt|tex|indd|qxd)$/i.test(t.trim());
 
 function bookName(it) {
   const file = (it.name || "").replace(/\.(pdf|epub|md|markdown)$/i, "");
@@ -72,7 +77,7 @@ function bookName(it) {
   const m = /^(.{2,60}?)\s+-\s+(.+)$/.exec(file);
   const fromFile = m && !/\d/.test(m[1]) ? m[1].trim() : null;
   const author = junkAuthor(it.author) ? fromFile : it.author;
-  if (it.title) return { title: it.title, author };
+  if (!junkTitle(it.title)) return { title: it.title, author };
   if (fromFile) return { title: tidy(m[2]), author };
   return { title: tidy(file) || file, author };
 }
@@ -334,7 +339,7 @@ async function openBook(load, { keepNotice = false } = {}) {
     const reader = await OPENERS[book.kind](view, book, readerContext(book));
     if (ticket !== opening) { reader.destroy(); return; }
     current = { book, reader };
-    const title = reader.title || named.title;
+    const title = junkTitle(reader.title) ? named.title : reader.title;
     $("book-title").textContent = title;
     api.setTitle(title);
     setExplainBook({ path: book.path, title });
