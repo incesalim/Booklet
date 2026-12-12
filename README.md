@@ -118,7 +118,7 @@ npm start
 | `src/styles.css` | All styling; themes are CSS variables |
 | `scripts/build.mjs` | Bundles `src/` into `dist/` with esbuild |
 | `scripts/smoke-test.mjs` | The end-to-end test |
-| `scripts/make-icons.mjs` | Draws the icons: an open book with one line highlighted |
+| `scripts/make-icons.mjs` | Draws the icons: an open book in two shapes, a white page and a yellow one |
 | `samples/` | Small sample books |
 | `build/` | App and file-type icons (made by `scripts/make-icons.mjs`; `icon.svg` is the app icon's drawing) |
 

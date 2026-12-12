@@ -2,10 +2,10 @@
    icon.ico, icon.icns, plus icon.svg for reference) and the file-type icons
    for PDF, EPUB and Markdown (pdf/epub/md .ico and .icns).
 
-   The art is an open book with one line highlighted, the app's own move:
-   select a phrase, have it explained. Small sizes get simpler drawings: at
-   16–32 px the text lines turn to noise, so they're dropped and the book and
-   highlight grow.
+   The mark is an open book in two shapes on a graphite tile: a white page
+   and a yellow one, the highlighter colour of the app's select-to-explain.
+   Nothing else, so it holds up from 1024 px down to 16 px; small sizes only
+   trim the tile's margin so the book can be bigger.
 
    Chromium (through Electron) does the drawing, so the output matches what
    the SVG says. Run: node scripts/make-icons.mjs, then commit build/. */
@@ -20,61 +20,34 @@ const { _electron: electron } = require("playwright");
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const build = path.join(root, "build");
 
-const INK_TOP = "#2c4280";      /* the tile: ink blue, not black */
-const INK_BOTTOM = "#16214a";
-const PAPER = "#fbfaf8";        /* the app's light page colour */
-const EDGE = "#2f6fdb";         /* the page block: the app's accent */
-const RULE = "#c5cfe2";
-const HIGHLIGHT = "#ffd23f";
-const HIGHLIGHT_INK = "#24304f";
+const GRAPHITE_TOP = "#2a2d36";
+const GRAPHITE_BOTTOM = "#121419";
+const PAGE = "#f7f7f9";
+const YELLOW = "#ffc93c";
 
 /* ---------------- drawings (1024 × 1024) ---------------- */
 
-/* The open book, pages curving down to the spine. */
-function book({ lines }) {
-  const L = [418, 470, 522, 574, 626];
-  const rule = (d) => `<path d="${d}" stroke="${RULE}" stroke-width="22" stroke-linecap="round"/>`;
-  const text = lines
-    ? L.map((y, i) => rule(`M276 ${y - 7} L ${i === 4 ? 398 : 466} ${y + 2}`)).join("")
-      + L.map((y, i) => (i === 2 ? "" : rule(`M558 ${y + 2} L ${i === 4 ? 650 : 748} ${y - 7}`))).join("")
-    : "";
-  const mark = lines
-    ? `<path d="M540 497 L 768 486 L 770 548 L 542 557 Z" fill="${HIGHLIGHT}"/>
-       <path d="M558 524 L 748 515" stroke="${HIGHLIGHT_INK}" stroke-width="22" stroke-linecap="round"/>`
-    : `<path d="M548 470 L 770 458 L 772 566 L 550 576 Z" fill="${HIGHLIGHT}"/>`;
-  return `
-    <path d="M512 394 C 416 360 300 350 196 360 L 196 734 C 300 726 416 732 512 766 C 608 732 724 726 828 734 L 828 360 C 724 350 608 360 512 394 Z" fill="${EDGE}"/>
-    <path d="M512 356 C 426 320 322 308 222 320 L 222 704 C 322 692 426 704 512 740 Z" fill="url(#leftPage)"/>
-    <path d="M512 356 C 598 320 702 308 802 320 L 802 704 C 702 692 598 704 512 740 Z" fill="url(#rightPage)"/>
-    ${text}${mark}`;
-}
+/* The two pages, curving down to the spine. Centred on (512, 530). */
+const pages = (left, right) => `
+  <path d="M496 344 C 408 300 298 288 192 300 L 192 716 C 298 704 408 716 496 760 Z" fill="${left}"/>
+  <path d="M528 344 C 616 300 726 288 832 300 L 832 716 C 726 704 616 716 528 760 Z" fill="${right}"/>`;
+const at = (x, y, scale, body) => `<g transform="translate(${x} ${y}) scale(${scale}) translate(-512 -530)">${body}</g>`;
 
-const defs = `
-  <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="${INK_TOP}"/><stop offset="1" stop-color="${INK_BOTTOM}"/>
-    </linearGradient>
-    <linearGradient id="leftPage" x1="222" y1="0" x2="512" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="${PAPER}"/><stop offset="0.82" stop-color="${PAPER}"/><stop offset="1" stop-color="#dfe3ec"/>
-    </linearGradient>
-    <linearGradient id="rightPage" x1="802" y1="0" x2="512" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="${PAPER}"/><stop offset="0.82" stop-color="${PAPER}"/><stop offset="1" stop-color="#dfe3ec"/>
-    </linearGradient>
-  </defs>`;
+const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="${GRAPHITE_TOP}"/><stop offset="1" stop-color="${GRAPHITE_BOTTOM}"/>
+  </linearGradient></defs>${body}</svg>`;
 
-const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs}${body}</svg>`;
-
-/* The app icon. `small` fills more of the tile with a plainer book. */
+/* The app icon. Small sizes get a tile with less margin and a bigger book. */
 function appIcon({ small = false } = {}) {
   const tile = small
-    ? `<rect x="24" y="24" width="976" height="976" rx="220" fill="url(#tile)"/>`
-    : `<rect x="72" y="72" width="880" height="880" rx="200" fill="url(#tile)"/>`;
-  const scale = small ? 1.3 : 1.08;
-  return svg(`${tile}<g transform="translate(512 548) scale(${scale}) translate(-512 -548)">${book({ lines: !small })}</g>`);
+    ? `<rect x="16" y="16" width="992" height="992" rx="232" fill="url(#tile)"/>`
+    : `<rect x="64" y="64" width="896" height="896" rx="216" fill="url(#tile)"/>`;
+  return svg(tile + at(512, 524, small ? 1.16 : 1, pages(PAGE, YELLOW)));
 }
 
-/* A file-type icon: a page with a folded corner, the book in miniature, and
-   the type's label. */
+/* A file-type icon: a page with a folded corner, the book on it and the
+   type's name. Small sizes keep just the page and the type's colour. */
 const TYPES = {
   pdf: { label: "PDF", color: "#d93a2b" },
   epub: { label: "EPUB", color: "#1e8e3e" },
@@ -82,22 +55,16 @@ const TYPES = {
 };
 function fileIcon(type, { small = false } = {}) {
   const { label, color } = TYPES[type];
-  /* A hairline outline vanishes at 16 px; small sizes get a heavier one. */
-  const line = small ? 44 : 16;
+  const line = small ? 44 : 18;  /* a hairline outline vanishes at 16 px */
   const page = `
-    <path d="M192 64 H 664 L 864 264 V 928 C 864 946 850 960 832 960 H 192 C 174 960 160 946 160 928 V 96 C 160 78 174 64 192 64 Z" fill="#ffffff" stroke="#9aa3b2" stroke-opacity="${small ? 1 : 0.7}" stroke-width="${line}"/>
-    <path d="M664 64 V 232 C 664 250 678 264 696 264 H 864" fill="#e8ecf2" stroke="#9aa3b2" stroke-opacity="${small ? 1 : 0.7}" stroke-width="${line}" stroke-linejoin="round"/>`;
+    <path d="M200 64 H 660 L 864 268 V 924 C 864 944 848 960 828 960 H 196 C 176 960 160 944 160 924 V 104 C 160 82 178 64 200 64 Z" fill="#ffffff" stroke="#a7aebb" stroke-width="${line}" stroke-linejoin="round"/>
+    <path d="M660 64 V 228 C 660 250 678 268 700 268 H 864" fill="#eceef2" stroke="#a7aebb" stroke-width="${line}" stroke-linejoin="round"/>`;
   if (small) {
-    /* Too small for the book or the label: a page, two lines, the type's colour. */
-    return svg(`${page}
-      <path d="M290 330 H 560 M290 460 H 734" stroke="#c3cad6" stroke-width="64" stroke-linecap="round"/>
-      <rect x="182" y="590" width="660" height="348" rx="20" fill="${color}"/>`);
+    return svg(`${page}<rect x="182" y="560" width="660" height="378" rx="22" fill="${color}"/>`);
   }
-  const size = label.length > 3 ? 172 : 200;
   return svg(`${page}
-    <g transform="translate(468 330) scale(0.5) translate(-512 -548)">${book({ lines: true })}</g>
-    <rect x="216" y="610" width="592" height="232" rx="40" fill="${color}"/>
-    <text x="512" y="726" fill="#ffffff" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="${size}" text-anchor="middle" dominant-baseline="central" letter-spacing="4">${label}</text>`);
+    ${at(512, 440, 0.44, pages(GRAPHITE_TOP, YELLOW))}
+    <text x="512" y="760" fill="${color}" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="${label.length > 3 ? 168 : 196}" text-anchor="middle" dominant-baseline="central">${label}</text>`);
 }
 
 /* ---------------- rendering ---------------- */
@@ -173,8 +140,8 @@ async function writeSet(name, draw) {
 }
 
 try {
-  const app256 = await writeSet("icon", appIcon);
-  await writeFile(path.join(build, "icon.png"), app256[1024]);
+  const all = await writeSet("icon", appIcon);
+  await writeFile(path.join(build, "icon.png"), all[1024]);
   await writeFile(path.join(build, "icon.svg"), appIcon());
   for (const type of Object.keys(TYPES)) await writeSet(type, (o) => fileIcon(type, o));
   console.log("Wrote build/icon.{png,svg,ico,icns} and build/{pdf,epub,md}.{ico,icns}");
