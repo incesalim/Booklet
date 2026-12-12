@@ -6,8 +6,9 @@
  * explanation request). The page itself is sandboxed, has no Node access and
  * a CSP that forbids network traffic — it can only ask through preload.cjs.
  */
-import { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, safeStorage, shell, nativeTheme } from "electron";
+import { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, safeStorage, shell, nativeTheme, screen } from "electron";
 import { readFile, writeFile, mkdir, stat, rename, unlink } from "node:fs/promises";
+import { readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -428,10 +429,48 @@ function applyTheme(theme) {
 
 /* ---------------- window ---------------- */
 
+/* A reading window is shaped like a page: narrow, and nearly as tall as the
+   screen. At 860 wide a typical PDF page shows at about its printed size. */
+function defaultBounds() {
+  const work = screen.getPrimaryDisplay().workAreaSize;
+  return { width: Math.min(860, work.width - 40), height: Math.min(1180, work.height - 40) };
+}
+
+/* Where the window was last left, moved back onto a screen if that screen
+   has since gone or shrunk. */
+function savedBounds() {
+  try {
+    const b = JSON.parse(readFileSync(userFile("window.json"), "utf8"));
+    if (![b.x, b.y, b.width, b.height].every(Number.isFinite)) return null;
+    const work = screen.getDisplayMatching(b).workArea;
+    const width = Math.min(b.width, work.width);
+    const height = Math.min(b.height, work.height);
+    return {
+      x: Math.max(work.x, Math.min(b.x, work.x + work.width - width)),
+      y: Math.max(work.y, Math.min(b.y, work.y + work.height - height)),
+      width,
+      height,
+      maximized: Boolean(b.maximized),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* Written synchronously: the app quits right after the window closes. */
+function saveBounds() {
+  try {
+    mkdirSync(app.getPath("userData"), { recursive: true });
+    const tmp = userFile("window.json.tmp");
+    writeFileSync(tmp, JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() }));
+    renameSync(tmp, userFile("window.json"));
+  } catch {}
+}
+
 function createWindow() {
+  const saved = savedBounds();
   win = new BrowserWindow({
-    width: 1100,
-    height: 820,
+    ...(saved ? { x: saved.x, y: saved.y, width: saved.width, height: saved.height } : defaultBounds()),
     minWidth: 520,
     minHeight: 400,
     show: false,
@@ -451,7 +490,11 @@ function createWindow() {
 
   /* Show only once the first frame is painted: no white flash, no window
      that exists before its content does. */
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => {
+    if (saved?.maximized) win.maximize();
+    win.show();
+  });
+  win.on("close", saveBounds);
 
   /* The page never navigates away or opens windows; links go to the browser. */
   win.webContents.setWindowOpenHandler(({ url }) => {

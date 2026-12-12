@@ -43,6 +43,8 @@ click *More info → Run anyway*.
 - **Text size** also works with `Ctrl+=` / `Ctrl+−` / `Ctrl+0`, or `Ctrl` + mouse wheel.
 - `Esc` closes whatever is on top: reading options, find, the Explain panel, contents, then
   the book.
+- The window first opens page-shaped: narrow and nearly as tall as the screen. After that it
+  reopens at whatever size and place you left it.
 
 ## Select-to-explain
 
