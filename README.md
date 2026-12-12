@@ -17,7 +17,7 @@ From the [Releases](https://github.com/incesalim/Booklet/releases) page:
 
 | | |
 |---|---|
-| **Windows installer** | `Booklet Setup x.y.z.exe`. Installs for you only, no admin rights needed, and offers Booklet in *Open with* for `.pdf`, `.epub` and `.md` files. |
+| **Windows installer** | `Booklet.Setup.x.y.z.exe`. Installs for you only, no admin rights needed, and offers Booklet in *Open with* for `.pdf`, `.epub` and `.md` files. |
 | **Windows portable** | `Booklet-x.y.z-portable.exe`. One file, nothing installed; run it from anywhere. |
 | **Linux** | `Booklet-x.y.z.AppImage`. Make it executable and run it. |
 | **macOS** | No download yet: build it on a Mac with `npm run dist` (see [Development](#development)). |
