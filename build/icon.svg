@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c4280"/><stop offset="1" stop-color="#16214a"/>
+    </linearGradient>
+    <linearGradient id="leftPage" x1="222" y1="0" x2="512" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbfaf8"/><stop offset="0.82" stop-color="#fbfaf8"/><stop offset="1" stop-color="#dfe3ec"/>
+    </linearGradient>
+    <linearGradient id="rightPage" x1="802" y1="0" x2="512" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbfaf8"/><stop offset="0.82" stop-color="#fbfaf8"/><stop offset="1" stop-color="#dfe3ec"/>
+    </linearGradient>
+  </defs><rect x="72" y="72" width="880" height="880" rx="200" fill="url(#tile)"/><g transform="translate(512 548) scale(1.08) translate(-512 -548)">
+    <path d="M512 394 C 416 360 300 350 196 360 L 196 734 C 300 726 416 732 512 766 C 608 732 724 726 828 734 L 828 360 C 724 350 608 360 512 394 Z" fill="#2f6fdb"/>
+    <path d="M512 356 C 426 320 322 308 222 320 L 222 704 C 322 692 426 704 512 740 Z" fill="url(#leftPage)"/>
+    <path d="M512 356 C 598 320 702 308 802 320 L 802 704 C 702 692 598 704 512 740 Z" fill="url(#rightPage)"/>
+    <path d="M276 411 L 466 420" stroke="#c5cfe2" stroke-width="22" stroke-linecap="round"/><path d="M276 463 L 466 472" stroke="#c5cfe2" stroke-width="22" stroke-linecap="round"/><path d="M276 515 L 466 524" stroke="#c5cfe2" stroke-width="22" stroke-linecap="round"/><path d="M276 567 L 466 576" stroke="#c5cfe2" stroke-width="22" stroke-linecap="round"/><path d="M276 619 L 398 628" stroke="#c5cfe2" stroke-width="22" stroke-linecap="round"/><path d="M558 420 L 748 411" stroke="#c5cfe2" stroke-width="22" stroke-linecap="round"/><path d="M558 472 L 748 463" stroke="#c5cfe2" stroke-width="22" stroke-linecap="round"/><path d="M558 576 L 748 567" stroke="#c5cfe2" stroke-width="22" stroke-linecap="round"/><path d="M558 628 L 650 619" stroke="#c5cfe2" stroke-width="22" stroke-linecap="round"/><path d="M540 497 L 768 486 L 770 548 L 542 557 Z" fill="#ffd23f"/>
+       <path d="M558 524 L 748 515" stroke="#24304f" stroke-width="22" stroke-linecap="round"/></g></svg>

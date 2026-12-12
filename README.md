@@ -103,6 +103,7 @@ npm start
 | `npm test` | End-to-end test: opens each sample book, explains a phrase and asks a follow-up (against a local stand-in API), tries the reading options, and checks the library, covers and a moved file. Needs Playwright (`npm i --no-save playwright`); on a headless Linux box run `xvfb-run -a npm test`. |
 | `npm run dist` | Package for the current OS into `release/` |
 | `npm run dist:win` | Package for Windows (run on Windows, or let GitHub Actions do it) |
+| `node scripts/make-icons.mjs` | Redraw the app and file-type icons into `build/` (commit the result) |
 
 ### Layout
 
@@ -117,8 +118,9 @@ npm start
 | `src/styles.css` | All styling; themes are CSS variables |
 | `scripts/build.mjs` | Bundles `src/` into `dist/` with esbuild |
 | `scripts/smoke-test.mjs` | The end-to-end test |
+| `scripts/make-icons.mjs` | Draws the icons: an open book with one line highlighted |
 | `samples/` | Small sample books |
-| `build/` | App and file-type icons |
+| `build/` | App and file-type icons (made by `scripts/make-icons.mjs`; `icon.svg` is the app icon's drawing) |
 
 ## License
 

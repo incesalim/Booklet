@@ -144,6 +144,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 }
 .brand { display: flex; align-items: center; gap: 10px; font: 600 20px/1 var(--reading-font); letter-spacing: -0.01em; }
 .brand-mark { width: 26px; height: 26px; color: var(--accent); }
+.brand-mark .brand-hl { fill: #ffd23f; stroke: none; }
 .lib-actions { display: flex; align-items: center; gap: 6px; }
 
 .lib-main { max-width: 1080px; margin: 0 auto; padding: 8px 28px 64px; }
